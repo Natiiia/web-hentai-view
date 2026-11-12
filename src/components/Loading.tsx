@@ -1,4 +1,5 @@
-import { CircularProgress, CircularProgressProps } from '@mui/material'
+import { CircularProgressProps } from '@mui/material'
+import CircularProgress from '@/components/GlassSpinner'
 import createStyles from '@mui/styles/createStyles'
 import makeStyles from '@mui/styles/makeStyles'
 import React from 'react'

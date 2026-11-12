@@ -8,7 +8,9 @@ import clsx from 'clsx'
 const useStyles = makeStyles<Theme, { matches: boolean }>((theme: Theme) =>
   createStyles({
     safearea: (props) => ({
-      paddingBottom: props.matches ? '30px' : 'env(safe-area-inset-bottom)',
+      paddingBottom: `max(env(safe-area-inset-bottom, 0px), ${
+        props.matches ? 16 : 8
+      }px)`,
       transition: theme.transitions.create('padding-bottom'),
     }),
   })

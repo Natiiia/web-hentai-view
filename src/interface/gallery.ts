@@ -86,12 +86,16 @@ export interface Detailpage {
 }
 
 export interface GalleriesPage {
+  _listCursor?: string | null
   list: IndexListItemPorps[]
   total: number
   error: boolean
   message: string
-  nexturl: string
-  prevurl: string
+  next: string | null
+  nexturl: string | null
+  prevurl?: string | null
+  filterRevision?: number
+  needsContinue?: boolean
 }
 export interface PageListProps {
   initialData: DetailPageListItemProps[]

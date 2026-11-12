@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import TranslateIcon from '@mui/icons-material/Translate'
+import { Translate as TranslateIcon } from '@/components/StrokeIcons'
 import { useTranslation } from 'next-i18next'
 import {
   ListItem,

@@ -16,13 +16,13 @@ const useStyles = makeStyles(() =>
   createStyles({
     icon: {
       border: '2px solid currentColor',
-      borderRadius: 4,
+      borderRadius: 16,
       padding: '1px 2px',
       fontSize: 12,
       lineHeight: '12px',
       letterSpacing: 0,
       color: 'currentColor',
-      fontWeight: 'bold',
+      fontWeight: 500,
       marginLeft: -1,
     },
   })

@@ -1,3 +1,4 @@
+import { imageProxyUrl } from '../../shared/imageProxy'
 import { ImgHTMLAttributes, forwardRef, useMemo } from 'react'
 
 const ProxyImg = forwardRef<
@@ -6,11 +7,7 @@ const ProxyImg = forwardRef<
 >((props, ref) => {
   const { src, alt, ...rest } = props
 
-  const finalSrc = useMemo(() => {
-    if (!src) return ''
-    if (!src.startsWith('http')) return src
-    return src ? '/api/gallery/proxy?url=' + encodeURIComponent(src) : ''
-  }, [src])
+  const finalSrc = useMemo(() => imageProxyUrl(src || ''), [src])
 
   return <img ref={ref} {...rest} src={finalSrc} alt={alt} />
 })

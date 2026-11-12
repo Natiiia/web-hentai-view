@@ -1,7 +1,6 @@
 import Layout from '@/components/Layout'
 import { useIsmobile } from '@/theme'
 import { Link, List, ListItem, ListItemText } from '@mui/material'
-import dayjs from 'dayjs'
 import { useTranslation } from 'next-i18next'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 import React from 'react'
@@ -10,7 +9,7 @@ const About = () => {
   const matches = useIsmobile()
   const [t] = useTranslation()
   return (
-    <Layout title={t('About')} showBack noContainer={Boolean(matches)}>
+    <Layout title={t('About')} noContainer={Boolean(matches)}>
       <List>
         <ListItem divider>
           <ListItemText
@@ -21,22 +20,24 @@ const About = () => {
         <ListItem divider>
           <ListItemText
             primary={t('About.Author')}
-            secondary="IronKinoko <kinoko.main@gmail.com>"
+            secondary={process.env.AUTHOR_NAME}
             secondaryTypographyProps={{
               component: Link,
-              href: 'https://github.com/IronKinoko',
+              href: process.env.AUTHOR_URL,
               target: '_blank',
+              rel: 'noopener noreferrer',
             }}
           />
         </ListItem>
         <ListItem divider>
           <ListItemText
             primary={t('About.Source')}
-            secondary="https://github.com/IronKinoko/e-hentai-view"
+            secondary={process.env.REPOSITORY_URL}
             secondaryTypographyProps={{
               component: Link,
-              href: 'https://github.com/IronKinoko/e-hentai-view',
+              href: process.env.REPOSITORY_URL,
               target: '_blank',
+              rel: 'noopener noreferrer',
             }}
           />
         </ListItem>
@@ -46,21 +47,21 @@ const About = () => {
             secondary="MIT"
             secondaryTypographyProps={{
               component: Link,
-              href: 'https://github.com/IronKinoko/e-hentai-view/blob/master/LICENSE',
+              href: `${process.env.REPOSITORY_URL}/blob/HEAD/LICENSE`,
               target: '_blank',
+              rel: 'noopener noreferrer',
             }}
           />
         </ListItem>
         <ListItem>
           <ListItemText
             primary={t('About.Version')}
-            secondary={`${process.env.VERSION}(${dayjs(
-              process.env.BUILDTIME
-            ).format()})`}
+            secondary={process.env.VERSION}
             secondaryTypographyProps={{
               component: Link,
-              href: 'https://github.com/IronKinoko/e-hentai-view/releases',
+              href: `${process.env.REPOSITORY_URL}/releases`,
               target: '_blank',
+              rel: 'noopener noreferrer',
             }}
           />
         </ListItem>

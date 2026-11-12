@@ -1,242 +1,60 @@
+import { ehentaiGalleryUrl } from '../../../shared/ehentaiLinks'
+import BubbleReveal from '@/components/BubbleReveal'
+import FloatingBubbleBar from '@/components/FloatingBubbleBar'
+import { Back as ArrowBackIcon, Book, Star, Heart, Calendar, Chevron } from '@/components/StrokeIcons'
+import GlassMenu from '@/components/GlassMenu'
+import { bubbleToolbar, bubbleButton, detailSurface, bubbleEase } from '@/components/mobileGlass'
+import { useDetailPane } from '@/context/DetailPane'
 import ColorChip from '@/components/ColorChip'
 import Link from '@/components/Link'
 import LoadMedia from '@/components/LoadMedia'
 import SelectTypography from '@/components/SelectTypography'
 import useComicReadPageHistory from '@/hooks/useComicReadPageHistory'
 import { IndexListItemPorps, tagListItemProps } from '@/interface/gallery'
-import { useIsmobile } from '@/theme'
-import {
-  Button,
-  Card,
-  CardContent,
-  Divider,
-  Grid,
-  Hidden,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Tooltip,
-  Typography,
-} from '@mui/material'
-import { alpha, Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
-import MoreVertIcon from '@mui/icons-material/MoreVert'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import PageviewIcon from '@mui/icons-material/PageviewOutlined'
-import { Skeleton } from '@mui/material'
-import clsx from 'clsx'
+import { Button, ButtonBase, Box, useMediaQuery, Card, Divider, IconButton, ListItemIcon, ListItemText, MenuItem, Typography } from '@mui/material'
+import { InfoOutlined as InfoOutlinedIcon } from '@/components/StrokeIcons'
+import { MoreVert as MoreVertIcon } from '@/components/StrokeIcons'
+import { OpenInNew as OpenInNewIcon } from '@/components/StrokeIcons'
+import { PageviewOutlined as PageviewIcon } from '@/components/StrokeIcons'
+import dayjs from 'dayjs'
 import { isNil } from 'lodash-es'
 import { useTranslation } from 'next-i18next'
 import { useRouter } from 'next/router'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import FavIconButton from './FavIconButton'
-import InfoCard from './InfoCard'
+import { MoreInfo } from './InfoCard'
 import TagList from './TagList'
+import DownloadButton from './DownloadButton'
 import TorrentIconButton from './TorrentIconButton'
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      display: 'flex',
-    },
-    details: {
-      display: 'flex',
-      flexDirection: 'column',
-      flex: '1',
-      minWidth: 0,
-    },
-
-    cover: {
-      margin: theme.spacing(0, 'auto'),
-      maxHeight: 320,
-    },
-    center: {
-      display: 'flex',
-      alignItems: 'center',
-    },
-    divider: { margin: theme.spacing(1, 0) },
-
-    border: {
-      overflow: 'auto',
-      borderStyle: 'solid',
-      borderColor: theme.palette.divider,
-      borderWidth: '0 1px',
-      [theme.breakpoints.down('sm')]: {
-        borderWidth: '1px 0',
-      },
-    },
-
-    infoContainer: {
-      [theme.breakpoints.down('sm')]: {
-        display: 'block',
-      },
-    },
-    loadingContainer: {
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'center',
-      height: 'calc(100vh - 93px)',
-      '& > * + *': {
-        marginTop: theme.spacing(1),
-      },
-    },
-    smTitle: {
-      [theme.breakpoints.down('sm')]: {
-        display: 'flex',
-        '& *': {
-          textAlign: 'left !important',
-        },
-      },
-    },
-    smallCover: {
-      width: 103,
-      height: 150,
-      marginRight: theme.spacing(2),
-      flexShrink: 0,
-    },
-    actions: {
-      [theme.breakpoints.up('sm')]: {
-        display: 'flex',
-        flexDirection: 'column',
-      },
-    },
-  })
-)
-
-interface InfoProps {
-  info: IndexListItemPorps
-  tagList: tagListItemProps[]
-}
-
-const Info: React.FC<InfoProps> = ({ info, tagList }) => {
-  const classes = useStyles()
-  const [t] = useTranslation()
-  return (
-    <Card className={classes.root}>
-      <Hidden mdDown>
-        {info.thumb ? (
-          <div className={classes.center}>
-            <LoadMedia className={clsx(classes.cover)} src={info.thumb} />
-          </div>
-        ) : (
-          <Skeleton
-            variant="rectangular"
-            animation="wave"
-            width={240}
-            height={320}
-          />
-        )}
-      </Hidden>
-      <CardContent className={classes.details}>
-        <div className={classes.smTitle}>
-          <Hidden smUp>
-            <LoadMedia className={clsx(classes.smallCover)} src={info.thumb} />
-          </Hidden>
-          <div>
-            <SelectTypography variant="subtitle1" gutterBottom align="center">
-              {info.title_jpn}
-            </SelectTypography>
-            <Hidden smUp>
-              <Link
-                color="inherit"
-                href={`/?f_search=uploader:${info.uploader}`}
-              >
-                <Typography
-                  gutterBottom
-                  variant="subtitle2"
-                  color="textSecondary"
-                >
-                  {info.uploader}
-                </Typography>
-              </Link>
-              <ColorChip label={info.category} />
-            </Hidden>
-          </div>
-
-          <Hidden smDown>
-            <SelectTypography variant="subtitle2" gutterBottom align="center">
-              {info.title}
-            </SelectTypography>
-          </Hidden>
-        </div>
-        <Divider variant="fullWidth" className={classes.divider} />
-        <Grid container spacing={2} className={classes.infoContainer}>
-          <Grid item>
-            <InfoCard record={info} />
-          </Grid>
-          <Grid item xs className={classes.border} zeroMinWidth>
-            <TagList tagList={tagList} />
-          </Grid>
-          <Grid item className={classes.actions}>
-            <TorrentIconButton info={info} />
-            <FavIconButton info={info} />
-            <Tooltip title={t('OpenEH') as string}>
-              <a href={info.url} target="_blank" rel="noreferrer">
-                <IconButton color="primary" size="large">
-                  <OpenInNewIcon />
-                </IconButton>
-              </a>
-            </Tooltip>
-          </Grid>
-        </Grid>
-      </CardContent>
-    </Card>
-  )
-}
-
-const useStylesMobile = makeStyles((theme: Theme) =>
-  createStyles({
-    root: {
-      display: 'flex',
-      paddingBottom: 6,
-    },
-    smallCover: {
-      width: 120,
-      height: 120 * 1.4,
-      marginRight: theme.spacing(2),
-      flexShrink: 0,
-    },
-    title: {
-      display: '-webkit-box',
-      lineClamp: 2,
-      WebkitLineClamp: 2,
-      textOverflow: 'ellipsis',
-      overflow: 'hidden',
-      WebkitBoxOrient: 'vertical',
-    },
-    btn: {
-      borderRadius: 18,
-      padding: theme.spacing(0.75, 4),
-      backgroundColor: alpha(theme.palette.primary.main, 0.8),
-    },
-    oneline: {
-      position: 'relative',
-      height: 48,
-      marginBottom: -6,
-    },
-    more: {
-      position: 'absolute',
-      right: 0,
-      top: 0,
-    },
-    divider: {
-      margin: theme.spacing(1, 0),
-    },
-  })
-)
-
+interface InfoProps { info: IndexListItemPorps; tagList: tagListItemProps[] }
 const MobileInfo: React.FC<InfoProps> = ({ info, tagList }) => {
-  const classes = useStylesMobile()
+  const pane = useDetailPane()
+  const smallScreen = useMediaQuery('(max-width:767px)')
+  const floating = smallScreen && !pane
+  const [keyboardMenu, setKeyboardMenu] = useState(false)
+  const [tagsOpen, setTagsOpen] = useState(false)
   const router = useRouter()
+  const [departing, setDeparting] = useState(false)
+  useEffect(() => {
+    const leave = () => { setDeparting(true); setAnchorEl(null) }
+    const complete = () => setDeparting(false)
+    router.events.on('routeChangeStart', leave)
+    router.events.on('routeChangeComplete', complete)
+    router.events.on('routeChangeError', complete)
+    return () => {
+      router.events.off('routeChangeStart', leave)
+      router.events.off('routeChangeComplete', complete)
+      router.events.off('routeChangeError', complete)
+    }
+  }, [router.events])
   const [t] = useTranslation()
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
-  const [comicReadPageHistory] = useComicReadPageHistory()
-  const latestReadPage = comicReadPageHistory[`/${info.gid}/${info.token}/read`]
+  const [latestReadPage] = useComicReadPageHistory(
+    `/${info.gid}/${info.token}/read`
+  )
 
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+    setKeyboardMenu(event.detail === 0)
     setAnchorEl(event.currentTarget)
   }
 
@@ -245,114 +63,191 @@ const MobileInfo: React.FC<InfoProps> = ({ info, tagList }) => {
   }
 
   const handleSimilar = () => {
-    // filter [] () 【】 info
+    // Remove bracketed title metadata before searching for related galleries.
     const re = /(\([^()]*\))|(\[[^\[\]]*\])|(【[^【】]*】)/g
     const f_search = info.title.replace(re, '').trim()
     router.push('/result?f_search=' + encodeURIComponent(f_search))
   }
 
+  const actions = (
+    <>
+      {!floating && <TorrentIconButton info={info} />}
+      <DownloadButton info={info} />
+      <FavIconButton info={info} />
+      {floating ? (
+        <IconButton
+          aria-label={`${t('Read')}${
+            isNil(latestReadPage) ? '' : ` ${latestReadPage + 1}p`
+          }`}
+          color="primary"
+          onClick={() => {
+            router.push(
+              latestReadPage
+                ? `/[gid]/[token]/read?current=${latestReadPage}`
+                : '/[gid]/[token]/read',
+              latestReadPage
+                ? `/${info.gid}/${info.token}/read?current=${latestReadPage}`
+                : `/${info.gid}/${info.token}/read`,
+              { scroll: false }
+            )
+          }}
+        >
+          <Book />
+        </IconButton>
+      ) : (
+        <Button
+          disableElevation
+          color="primary"
+          variant="contained"
+
+          onClick={() => {
+            router.push(
+              latestReadPage
+                ? `/[gid]/[token]/read?current=${latestReadPage}`
+                : '/[gid]/[token]/read',
+              latestReadPage
+                ? `/${info.gid}/${info.token}/read?current=${latestReadPage}`
+                : `/${info.gid}/${info.token}/read`,
+              { scroll: false }
+            )
+          }}
+        >
+          {`${t('Read')}${
+            isNil(latestReadPage) ? '' : ` ${latestReadPage + 1}p`
+          }`}
+        </Button>
+      )}
+      <IconButton
+        onClick={handleClick}
+        aria-label={t('More')}
+        id="detail-more-trigger"
+        aria-controls={anchorEl ? 'action-menu' : undefined}
+        aria-expanded={Boolean(anchorEl)}
+        aria-haspopup="true"
+        size="large"
+      >
+        <MoreVertIcon />
+      </IconButton>
+      <GlassMenu
+        anchorEl={anchorEl}
+        id="action-menu"
+        labelledBy="detail-more-trigger"
+        keyboard={keyboardMenu}
+        onClose={handleClose}
+      >
+        <MenuItem
+          onClick={() => {
+            handleClose()
+            if (pane) {
+              pane.setPanel('info')
+              return
+            }
+            void router.push(
+              '/[gid]/[token]?showPage=info',
+              `/${info.gid}/${info.token}?showPage=info`
+            )
+          }}
+        >
+          <ListItemIcon>
+            <InfoOutlinedIcon />
+          </ListItemIcon>
+          <ListItemText primary={t('G.GalleryInfo') as string} />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            handleClose()
+            handleSimilar()
+          }}
+        >
+          <ListItemIcon color="primary">
+            <PageviewIcon />
+          </ListItemIcon>
+          <ListItemText primary={t('Similar') as string} />
+        </MenuItem>
+        <MenuItem
+          component="a"
+          href={ehentaiGalleryUrl(info.gid, info.token)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={handleClose}
+        >
+          <ListItemIcon color="primary">
+            <OpenInNewIcon />
+          </ListItemIcon>
+          <ListItemText primary={t('OpenEH') as string} />
+        </MenuItem>
+      </GlassMenu>
+    </>
+  )
   return (
     <>
-      <div className={classes.root}>
-        <LoadMedia src={info.thumb} className={classes.smallCover} />
-        <Grid container direction="column">
-          <SelectTypography
-            variant="subtitle1"
-            align="left"
-            className={classes.title}
-          >
-            {info.title_jpn}
-          </SelectTypography>
-          <Link color="inherit" href={`/?f_search=uploader:${info.uploader}`}>
-            <Typography gutterBottom variant="subtitle2" color="textSecondary">
-              {info.uploader}
-            </Typography>
-          </Link>
-          <Grid item>
-            <ColorChip label={info.category} />
-          </Grid>
-          <Grid item xs />
-          <Grid
-            container
-            justifyContent="space-between"
-            alignItems="center"
-            className={classes.oneline}
-          >
-            <Grid item>
-              <Button
-                disableElevation
-                color="primary"
-                variant="contained"
-                className={classes.btn}
-                onClick={() => {
-                  router.push(
-                    latestReadPage
-                      ? `/[gid]/[token]/read?current=${latestReadPage}`
-                      : '/[gid]/[token]/read',
-                    latestReadPage
-                      ? `/${info.gid}/${info.token}/read?current=${latestReadPage}`
-                      : `/${info.gid}/${info.token}/read`
-                  )
-                }}
-              >
-                {`${t('Read')}${
-                  isNil(latestReadPage) ? '' : ` ${latestReadPage + 1}p`
-                }`}
-              </Button>
-            </Grid>
-            <Grid item>
+      {floating && !departing && router.pathname === '/[gid]/[token]' && String(router.query.gid) === String(info.gid) && String(router.query.token) === String(info.token) && (
+        <>
+          <FloatingBubbleBar locked={Boolean(anchorEl)}>
+            <BubbleReveal>
               <IconButton
-                onClick={handleClick}
-                aria-controls="action-menu"
-                aria-haspopup="true"
-                size="large"
+                data-bubble-secondary
+                aria-label={t('Back')}
+                onClick={() => router.back()}
+                sx={(theme) => ({
+                  ...bubbleButton(theme),
+                  marginRight: 'auto',
+                })}
               >
-                <MoreVertIcon />
+                <ArrowBackIcon />
               </IconButton>
-              <Menu
-                anchorEl={anchorEl}
-                id="action-menu"
-                open={Boolean(anchorEl)}
-                keepMounted
-                onClose={handleClose}
-              >
-                <FavIconButton info={info} inMenu onClick={handleClose} />
-                <MenuItem onClick={handleSimilar}>
-                  <ListItemIcon color="primary">
-                    <PageviewIcon />
-                  </ListItemIcon>
-                  <ListItemText primary={t('Similar') as string} />
-                </MenuItem>
-                <a href={info.url} target="_blank" rel="noreferrer">
-                  <MenuItem onClick={handleClose}>
-                    <ListItemIcon color="primary">
-                      <OpenInNewIcon />
-                    </ListItemIcon>
-                    <ListItemText primary={t('OpenEH') as string} />
-                  </MenuItem>
-                </a>
-              </Menu>
-            </Grid>
-          </Grid>
-        </Grid>
-      </div>
-      {/* <Divider className={classes.divider} /> */}
-      <InfoCard record={info} />
-      <Divider className={classes.divider} />
-      <div style={{ overflow: 'auto' }}>
-        <TagList tagList={tagList} />
-      </div>
-      <Divider className={classes.divider} />
+            </BubbleReveal>
+            <Box
+              data-bubble-primary
+              role="toolbar"
+              aria-label="作品操作"
+              sx={(theme) => ({
+                ...bubbleToolbar(theme),
+                opacity: anchorEl ? 0 : 1,
+                pointerEvents: anchorEl ? 'none' : 'auto',
+                '& > span': { display: 'inline-flex' },
+              })}
+            >
+              {actions}
+            </Box>
+          </FloatingBubbleBar>
+        </>
+      )}
+      <Card sx={theme => ({ ...detailSurface(theme), p: { xs: '12px', sm: '20px' }, mb: 2 })}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 30%) minmax(0, 1fr)', gap: '14px' }}>
+          <LoadMedia src={info.thumb} sx={{ width: '100%', aspectRatio: '0.72', borderRadius: '18px', overflow: 'hidden', bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider', '& img': { height: '100%', objectFit: 'cover' } }} />
+          <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
+            <Typography sx={{ fontSize: 11, lineHeight: 1.2, color: 'text.disabled', fontVariantNumeric: 'tabular-nums', m: 0 }}>#{info.gid}</Typography>
+            <SelectTypography sx={{ fontSize: { xs: 15, sm: 18 }, fontWeight: 500, lineHeight: 1.5, overflowWrap: 'anywhere', m: 0 }}>
+              {info.title_jpn || info.title}
+            </SelectTypography>
+            <Link color="inherit" href={{ pathname: '/tagresult', query: { tag: `uploader:${info.uploader}` } }}>
+              <Typography sx={{ color: 'text.secondary', fontSize: 13, lineHeight: 1.5, overflowWrap: 'anywhere', m: 0 }}>{info.uploader}</Typography>
+            </Link>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap', color: 'text.disabled', fontSize: 13 }}>
+              <ColorChip label={info.category} size="small" />
+            </Box>
+          </Box>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', columnGap: '8px', mt: 2, mb: 2, color: 'text.secondary', fontSize: 12, lineHeight: '18px', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', '& > span': { display: 'inline-flex', alignItems: 'center', gap: '4px', minWidth: 0 }, '& svg': { width: 14, height: 14, fontSize: 14, flexShrink: 0 }, '@media(max-width:359px)': { fontSize: 11, columnGap: '6px', '& .detail-date-icon': { display: 'none' } } }}>
+          <Box component="span" sx={{ fontWeight: 500, color: 'text.primary' }} aria-label={`评分 ${info.rating}`}><Star />{info.rating}</Box>
+          <span aria-label={`收藏 ${info.favcount}`}><Heart />{info.favcount}</span>
+          <span><Book />{info.filecount}P</span>
+          <Box component="span" sx={{ marginLeft: 'auto', color: 'text.disabled' }}>
+            <Calendar className="detail-date-icon" /><time dateTime={dayjs(info.posted).toISOString()}>{dayjs(info.posted).format('YYYY-MM-DD HH:mm')}</time>
+          </Box>
+        </Box>
+        {!floating && <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, mb: 2 }}>{actions}</Box>}
+        <MoreInfo record={info} hideTrigger />
+        <Divider />
+        <ButtonBase onClick={() => setTagsOpen(value => !value)} aria-expanded={tagsOpen} aria-controls="detail-tags"
+          sx={{ width: '100%', minHeight: 48, display: 'flex', justifyContent: 'space-between', textAlign: 'left', mt: 1, mb: '12px', py: 0 }}>
+          <Typography sx={{ fontSize: 18, fontWeight: 500 }}>标签</Typography>
+          <Chevron sx={{ color: 'text.disabled', transform: tagsOpen ? 'rotate(180deg)' : 'none', transition: `transform 180ms ${bubbleEase}` }} />
+        </ButtonBase>
+        <Box id="detail-tags"><TagList tagList={tagsOpen ? tagList : tagList.slice(0, 3)} /></Box>
+      </Card>
     </>
   )
 }
-
-const InfoWrap = (props: InfoProps) => {
-  const matches = useIsmobile()
-  if (matches) {
-    return <MobileInfo {...props} />
-  } else {
-    return <Info {...props} />
-  }
-}
-export default InfoWrap
+export default MobileInfo

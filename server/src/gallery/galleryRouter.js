@@ -1,3 +1,6 @@
+const { filtersForRequest } = require('../filters/filterStore')
+const { filteredPage } = require('../filters/filterResults')
+const { getRequestCursor } = require('../utils/pagination')
 const express = require('express')
 const axios = require('../axios')
 const {
@@ -10,28 +13,38 @@ const {
 const { getCookieString } = require('../utils/cookies')
 const cache = require('../cache')
 const router = express.Router()
+const sharedRequest = require('../utils/sharedRequest')
+const Axios = require('axios')
 
 router.get('/', async (req, res) => {
-  const page = parseInt(req.query.page || 0)
+  const filters = await filtersForRequest(req, res)
+  if (!filters) return
+  const next = getRequestCursor(req.query)
   const f_search = req.query.f_search || ''
 
   const cacheKey =
     `[g${req.cookies.ipb_member_id}]` +
     JSON.stringify({
-      page,
+      next,
+      profileId: filters.profileId,
+      filterRevision: filters.revision,
       f_search,
       cookie: getCookieString(req.cookies),
     })
 
-  let content = cache.get(cacheKey)
-  if (!content) {
-    content = await galleryList(
-      { page, f_search },
-      getCookieString(req.cookies)
+  const content = await sharedRequest(req, res, cacheKey, 180, (cancelToken) =>
+    filteredPage(
+      (cursor) =>
+        galleryList(
+          { next: cursor, f_search, filters },
+          getCookieString(req.cookies),
+          { cancelToken }
+        ),
+      filters,
+      next
     )
-
-    cache.set(cacheKey, content, 180)
-  }
+  )
+  if (res.destroyed) return
 
   res.json(content)
 })
@@ -39,17 +52,17 @@ router.get('/', async (req, res) => {
 router.get('/:gid/:token', async (req, res) => {
   const { gid, token } = req.params
 
-  const content = await galleryDetail(
-    { gid, token },
-    getCookieString(req.cookies)
+  const cookie = getCookieString(req.cookies)
+  const key = `detail:${gid}/${token}:${cookie}`
+  const content = await sharedRequest(req, res, key, 60, (cancelToken) =>
+    galleryDetail({ gid, token }, cookie, { cancelToken })
   )
+  if (res.destroyed) return
 
   // 为read页面缓存下数据
-  const cacheKey = `/${gid}/${token}/0`
+  const cacheKey = `pages:${gid}/${token}/0:${cookie}`
   cache.set(cacheKey, content.list)
-  content.list = content.list.list
-
-  res.json(content)
+  res.json({ ...content, list: content.list.list })
 })
 router.get('/:gid/:token/torrent', async (req, res) => {
   const { gid, token } = req.params
@@ -63,53 +76,102 @@ router.get('/:gid/:token/torrent', async (req, res) => {
 })
 router.get('/:gid/:token/:p', async (req, res) => {
   const { gid, token, p } = req.params
-  const cacheKey = `/${gid}/${token}/${p}`
-
-  let content = cache.get(cacheKey)
-
-  if (!content) {
-    content = await galleryDetailPage(
-      { gid, token, p },
-      getCookieString(req.cookies)
-    )
-    cache.set(cacheKey, content)
-  }
+  // Detail previews need upstream sprite metadata, not local-reader page URLs.
+  const local =
+    req.query.preview === '1'
+      ? null
+      : await require('../downloads/jobs').localPages(
+          req.cookies.ipb_member_id,
+          gid,
+          token,
+          Number(p)
+        )
+  if (local) return res.json({ error: false, ...local })
+  if (req.query.local === '1')
+    return res
+      .status(404)
+      .json({ error: true, message: '本地作品尚未下载完成或文件不存在' })
+  const cookie = getCookieString(req.cookies)
+  const cacheKey = `pages:${gid}/${token}/${p}:${cookie}`
+  const content = await sharedRequest(req, res, cacheKey, 600, (cancelToken) =>
+    galleryDetailPage({ gid, token, p }, cookie, { cancelToken })
+  )
+  if (res.destroyed) return
 
   res.json({ error: false, list: content.list, total: content.total })
 })
 
 router.get('/loadImg', async (req, res) => {
   const { url } = req.query
-  let content = cache.get(url)
-  if (!content) {
-    try {
-      content = await loadImg(url, getCookieString(req.cookies))
-      cache.set(url, content, 120)
-    } catch (error) {
-      return res.json({ error: true })
-    }
+  const local = await require('../downloads/jobs').localImage(
+    req.cookies.ipb_member_id,
+    url
+  )
+  if (local) return res.json({ error: false, url: local, retryURL: '' })
+  const cookie = getCookieString(req.cookies)
+  let content
+  try {
+    content = await sharedRequest(
+      req,
+      res,
+      `image:${url}:${cookie}`,
+      120,
+      (cancelToken) => loadImg(url, cookie, { cancelToken })
+    )
+  } catch (error) {
+    if (!res.destroyed) return res.json({ error: true })
+    return
   }
+  if (res.destroyed) return
 
   res.json({ error: false, url: content.url, retryURL: content.retryURL })
 })
 
 router.get('/proxy', async (req, res) => {
   const url = req.query.url
-  axios
-    .get(url, {
-      headers: { Cookie: getCookieString(req.cookies) },
+  const source = Axios.CancelToken.source()
+  let stream
+  const cancel = () => {
+    source.cancel('Client disconnected')
+    if (stream) stream.destroy()
+  }
+  res.once('close', cancel)
+  try {
+    const remote = new URL(url)
+    if (
+      !['http:', 'https:'].includes(remote.protocol) ||
+      remote.username ||
+      remote.password
+    )
+      return res.status(400).end()
+    const response = await axios.get(remote.href, {
+      headers: ['e-hentai.org', 'exhentai.org'].some(
+        (host) =>
+          remote.hostname === host || remote.hostname.endsWith('.' + host)
+      )
+        ? { Cookie: getCookieString(req.cookies) }
+        : {},
       responseType: 'stream',
+      timeout: 20000,
+      cancelToken: source.token,
     })
-    .then((response) => {
-      Object.entries(response.headers).forEach(([key, value]) => {
-        res.setHeader(key, value)
-      })
-      res.setHeader('cache-control', 'max-age=31536000, public, immutable')
-      res.setHeader('max-age', '31536000')
-      response.data.pipe(res)
+    stream = response.data
+    if (res.destroyed) {
+      stream.destroy()
+      return
+    }
+    Object.entries(response.headers).forEach(([key, value]) =>
+      res.setHeader(key, value)
+    )
+    res.setHeader('cache-control', 'max-age=31536000, public, immutable')
+    stream.once('error', () => {
+      if (!res.destroyed) res.destroy()
     })
-    .catch((err) => {
-      res.status(500).send(err.message)
-    })
+    res.once('finish', () => res.removeListener('close', cancel))
+    stream.pipe(res)
+  } catch (error) {
+    if (!res.destroyed && !res.headersSent)
+      res.status(502).send('Image upstream unavailable')
+  }
 })
 module.exports = router

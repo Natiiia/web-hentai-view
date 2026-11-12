@@ -11,16 +11,24 @@ class MyDocument extends Document {
             href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap"
           />
           <meta charSet="utf-8" />
-          <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+          <link
+            rel="shortcut icon"
+            type="image/x-icon"
+            href="/ehentaiview/favicon.ico?v=book-20261112"
+          />
+          <link rel="icon" type="image/svg+xml" sizes="any" href="/ehentaiview/favicon.svg?v=book-20261112" />
           <meta name="theme-color" content="#fff" />
-          <link rel="apple-touch-icon" href="/static/icon.png" />
+          <link rel="apple-touch-icon" sizes="180x180" href="/ehentaiview/static/apple-touch-icon-book.png" />
           <meta name="apple-mobile-web-app-capable" content="yes" />
           <meta
             name="apple-mobile-web-app-status-bar-style"
             content="default"
           />
-          <link rel="apple-touch-startup-image" href="/static/startup.png" />
-          <link rel="manifest" href="/manifest.json" />
+          <link
+            rel="apple-touch-startup-image"
+            href="/ehentaiview/static/startup.png"
+          />
+          <link rel="manifest" href="/ehentaiview/manifest.json?v=book-20261112" />
         </Head>
         <body>
           <Main />
@@ -33,32 +41,8 @@ class MyDocument extends Document {
 
 export default MyDocument
 
-// `getInitialProps` belongs to `_document` (instead of `_app`),
-// it's compatible with server-side generation (SSG).
+// Collect MUI styles during server rendering to avoid an unstyled first paint.
 MyDocument.getInitialProps = async (ctx) => {
-  // Resolution order
-  //
-  // On the server:
-  // 1. app.getInitialProps
-  // 2. page.getInitialProps
-  // 3. document.getInitialProps
-  // 4. app.render
-  // 5. page.render
-  // 6. document.render
-  //
-  // On the server with error:
-  // 1. document.getInitialProps
-  // 2. app.render
-  // 3. page.render
-  // 4. document.render
-  //
-  // On the client
-  // 1. app.getInitialProps
-  // 2. page.getInitialProps
-  // 3. app.render
-  // 4. page.render
-
-  // Render app and page and get the context of the page with collected side effects.
   const sheets = new ServerStyleSheets()
   const originalRenderPage = ctx.renderPage
 
@@ -71,7 +55,6 @@ MyDocument.getInitialProps = async (ctx) => {
 
   return {
     ...initialProps,
-    // Styles fragment is rendered after the app and page rendering finish.
     styles: [
       ...React.Children.toArray(initialProps.styles),
       sheets.getStyleElement(),

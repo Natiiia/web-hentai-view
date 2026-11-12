@@ -1,11 +1,12 @@
-// server.js
+require('./utils/errorOnlyLogging')
 const next = require('next')
 const createProxyMiddleware =
   require('http-proxy-middleware').createProxyMiddleware
 const devProxy = {
-  '/api': {
+  '/ehentaiview/api': {
     target: 'http://localhost:8080', // 端口自己配置合适的
     changeOrigin: true,
+    logLevel: 'error',
   },
 }
 
@@ -20,6 +21,7 @@ const handle = app.getRequestHandler()
   if (dev && devProxy) {
     const cookieParser = require('cookie-parser')
     server.use(cookieParser())
+    server.use('/ehentaiview', require('./localAuth').createLocalAuth())
     Object.keys(devProxy).forEach(function (context) {
       server.use(createProxyMiddleware(context, devProxy[context]))
     })
@@ -30,8 +32,6 @@ const handle = app.getRequestHandler()
   })
 
   if (dev) {
-    server.listen(3000, () => {
-      console.log(`app listening on http://localhost:3000`)
-    })
+    server.listen(3000)
   }
 })()

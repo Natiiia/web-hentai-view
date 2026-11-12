@@ -1,82 +1,130 @@
 import { DetailPageListItemProps } from '@/interface/gallery'
 import { axios } from '@/apis'
+import { mutate } from 'swr'
 export const pageSize = 20
 
 export interface ComicListDataSourceProps {
   total: number
-  list: (DetailPageListItemProps | undefined)[]
+  pages: Record<number, (DetailPageListItemProps | undefined)[]>
   current: number
 }
 
-export const pageDataCache = new Map<string, ComicListDataSourceProps>()
+interface ComicPageData {
+  total: number
+  list: (DetailPageListItemProps | undefined)[]
+}
 
-export async function getPageWithRetry(
-  url: string
-): Promise<ComicListDataSourceProps> {
-  try {
-    if (pageDataCache.has(url)) return pageDataCache.get(url)!
+export function getComicPage(
+  data: ComicListDataSourceProps | undefined,
+  index: number
+) {
+  if (!data || index < 0 || index >= data.total) return undefined
+  return data.pages[Math.floor(index / pageSize)]?.[index % pageSize]
+}
 
-    let res = await axios.get<
-      ComicListDataSourceProps & { error: boolean; message: string }
-    >(url)
-    if (res.data.error) throw new Error(res.data.message)
-    pageDataCache.set(url, res.data)
-    return res.data
-  } catch (error) {
-    console.error(error)
-    return await getPageWithRetry(url)
+const pageDataCache = new Map<string, ComicPageData>()
+
+const MAX_CACHED_PAGES = 80
+function cachedPage(url: string) {
+  const value = pageDataCache.get(url)
+  if (value) {
+    pageDataCache.delete(url)
+    pageDataCache.set(url, value)
   }
+  return value
+}
+async function fetchPage(url: string): Promise<ComicPageData> {
+  const response = await axios.get<
+    ComicPageData & { error: boolean; message: string }
+  >(url, { timeout: 20000 })
+  if (response.data.error) throw new Error(response.data.message)
+  if (!Array.isArray(response.data.list)) throw new Error('无效的分页数据')
+  pageDataCache.set(url, response.data)
+  while (pageDataCache.size > MAX_CACHED_PAGES)
+    pageDataCache.delete(pageDataCache.keys().next().value)
+  return response.data
+}
+
+const pageRequests = new Map<string, Promise<ComicPageData>>()
+export function getPageWithRetry(url: string): Promise<ComicPageData> {
+  const saved = cachedPage(url)
+  if (saved) return Promise.resolve(saved)
+  const pending = pageRequests.get(url)
+  if (pending) return pending
+  const request = fetchPage(url).finally(() => pageRequests.delete(url))
+  pageRequests.set(url, request)
+  return request
 }
 
 export function mergeData(
-  data1: (DetailPageListItemProps | undefined)[],
-  data2: (DetailPageListItemProps | undefined)[],
-  page2: number,
-  total: number
+  previous: ComicListDataSourceProps['pages'],
+  incoming: (DetailPageListItemProps | undefined)[],
+  batch: number,
+  total: number,
+  previousTotal: number
 ) {
-  let res = []
-  for (let i = 0; i < total; i++) {
-    res[i] = data1[i] || data2[i - page2 * pageSize]
+  const pages = { ...previous }
+  if (total < previousTotal) {
+    for (const key of Object.keys(pages)) {
+      const chunk = Number(key)
+      if (chunk * pageSize >= total) delete pages[chunk]
+      else if ((chunk + 1) * pageSize > total)
+        pages[chunk] = pages[chunk].slice(0, total % pageSize)
+    }
   }
-  return res
+  const copied = new Set<number>()
+  // Copy only affected 20-page chunks; already discovered page data keeps priority.
+  for (let offset = 0; offset < incoming.length; offset++) {
+    const index = batch * pageSize + offset
+    if (index >= total) break
+    const chunk = Math.floor(index / pageSize)
+    const slot = index % pageSize
+    if (pages[chunk]?.[slot] || !incoming[offset]) continue
+    if (!copied.has(chunk)) {
+      pages[chunk] = pages[chunk]?.slice() || []
+      copied.add(chunk)
+    }
+    pages[chunk][slot] = incoming[offset]
+  }
+  return pages
 }
 
 export function computedAspectratioHeight(aspectratio: number) {
   return Math.min(window.innerWidth, 1280) / aspectratio
 }
 
-export function computedTargetHeight(
-  index: number,
-  data: ComicListDataSourceProps['list']
-) {
-  return data
-    .slice(0, index)
-    .map((o) => o?.aspectratio || 210 / 297)
-    .reduce((sum, next) => {
-      return sum + computedAspectratioHeight(next)
-    }, 0)
-}
-
-export function computedFullHeight(data: ComicListDataSourceProps['list']) {
-  return data
-    .map((o) => o?.aspectratio || 210 / 297)
-    .reduce((sum, next) => sum + computedAspectratioHeight(next), 0)
-}
-
-export function computedCurrentTarget(
-  data: ComicListDataSourceProps['list'],
-  height: number
-) {
-  let current = 0
-  let sum = 0
-  for (const item of data) {
-    const itemHeight = computedAspectratioHeight(item?.aspectratio || 210 / 297)
-    if (sum >= height - window.innerHeight * 0.4) {
-      return current
-    } else {
-      current++
-      sum += itemHeight
-    }
-  }
-  return current
+const aspectUpdates = new Map<string, Map<number, number>>()
+let aspectFrame = 0
+export function scheduleAspectRatio(key: string, index: number, ratio: number) {
+  const changes = aspectUpdates.get(key) || new Map<number, number>()
+  changes.set(index, ratio)
+  aspectUpdates.set(key, changes)
+  if (aspectFrame) return
+  aspectFrame = requestAnimationFrame(() => {
+    aspectFrame = 0
+    const batch = [...aspectUpdates]
+    aspectUpdates.clear()
+    for (const [bookKey, updates] of batch)
+      mutate(
+        bookKey,
+        (current: ComicListDataSourceProps) => {
+          if (!current) return current
+          let pages: ComicListDataSourceProps['pages'] | undefined
+          const copied = new Set<number>()
+          updates.forEach((aspectratio, index) => {
+            const item = getComicPage(current, index)
+            if (!item || item.aspectratio === aspectratio) return
+            if (!pages) pages = { ...current.pages }
+            const chunk = Math.floor(index / pageSize)
+            if (!copied.has(chunk)) {
+              pages[chunk] = pages[chunk].slice()
+              copied.add(chunk)
+            }
+            pages[chunk][index % pageSize] = { ...item, aspectratio }
+          })
+          return pages ? { ...current, pages } : current
+        },
+        false
+      )
+  })
 }

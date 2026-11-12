@@ -1,7 +1,8 @@
-<p align="center">
-  <img width="144px" height="144px" src="https://raw.githubusercontent.com/IronKinoko/asset/master/e-hentai-view/icon.png"/>
-</p>
+# Current documentation
 
-<h1 align="center">EHentaiView</h1>
+Build, deployment, Cookies, SQLite storage and local reading are documented in the maintained guide.
 
-See [here](/README.md)
+- [EhentaiView](../../README.md)
+- [Architecture / 架构](../../docs/current-architecture.md)
+- [Build / 构建](../../docs/docker-build.md)
+- [Usage / 使用](../../docs/usage.md)

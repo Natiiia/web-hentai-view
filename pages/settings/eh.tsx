@@ -1,6 +1,4 @@
 import Layout from '@/components/Layout'
-import Logout from '@/widgets/setting/Logout'
-import UserCookie from '@/widgets/setting/UserCookie'
 import { useIsmobile } from '@/theme'
 import {
   IconButton,
@@ -11,45 +9,81 @@ import {
   ListItemText,
   ListSubheader,
 } from '@mui/material'
-import ArrowRightIcon from '@mui/icons-material/ArrowRight'
-import LabelIcon from '@mui/icons-material/Label'
-import SettingsIcon from '@mui/icons-material/Settings'
+import { ArrowRight as ArrowRightIcon } from '@/components/StrokeIcons'
+import { Label as LabelIcon } from '@/components/StrokeIcons'
+import { Settings as SettingsIcon } from '@/components/StrokeIcons'
 import { useTranslation } from 'next-i18next'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
-import { useRouter } from 'next/router'
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
+import { setting } from '@/apis'
+import { EHENTAI_SETTINGS, EHENTAI_TAGS } from '../../shared/ehentaiLinks'
 
 const EHSetting = () => {
-  const router = useRouter()
   const matches = useIsmobile()
   const [t] = useTranslation()
-  const goEhConfig = () => router.push('/settings/ehconfig')
-  const goEhTags = () => router.push('/settings/ehtags')
+  const externalOpened = useRef(false)
+  useEffect(() => {
+    const synchronize = () => {
+      if (!externalOpened.current) return
+      externalOpened.current = false
+      void setting().catch(() => {})
+    }
+    window.addEventListener('focus', synchronize)
+    return () => window.removeEventListener('focus', synchronize)
+  }, [])
+  const markExternal = () => {
+    externalOpened.current = true
+  }
   return (
-    <Layout title="EH" showBack noContainer={Boolean(matches)}>
+    <Layout title="EH" noContainer={Boolean(matches)}>
       <List>
-        <ListSubheader>{t('EH.User')}</ListSubheader>
-        <Logout />
-        <UserCookie />
         <ListSubheader>{t('EH.Setting')}</ListSubheader>
-        <ListItem button onClick={goEhConfig}>
+        <ListItem
+          button
+          component="a"
+          href={EHENTAI_SETTINGS}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={markExternal}
+        >
           <ListItemIcon>
             <SettingsIcon />
           </ListItemIcon>
           <ListItemText primary={t('EH.EhentaiSetting')} />
           <ListItemSecondaryAction>
-            <IconButton onClick={goEhConfig} size="large">
+            <IconButton
+              component="a"
+              href={EHENTAI_SETTINGS}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={markExternal}
+              size="large"
+            >
               <ArrowRightIcon />
             </IconButton>
           </ListItemSecondaryAction>
         </ListItem>
-        <ListItem button onClick={goEhTags}>
+        <ListItem
+          button
+          component="a"
+          href={EHENTAI_TAGS}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={markExternal}
+        >
           <ListItemIcon>
             <LabelIcon />
           </ListItemIcon>
           <ListItemText primary={t('EH.EhentaiTags')} />
           <ListItemSecondaryAction>
-            <IconButton onClick={goEhTags} size="large">
+            <IconButton
+              component="a"
+              href={EHENTAI_TAGS}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={markExternal}
+              size="large"
+            >
               <ArrowRightIcon />
             </IconButton>
           </ListItemSecondaryAction>

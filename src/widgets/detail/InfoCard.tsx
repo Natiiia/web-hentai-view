@@ -1,3 +1,5 @@
+import RatingScore from '@/components/RatingScore'
+import { useDetailPane } from '@/context/DetailPane'
 import ColorChip from '@/components/ColorChip'
 import Link from '@/components/Link'
 import SlideUpDialog from '@/components/SlideUpDialog'
@@ -22,10 +24,9 @@ import {
 import { Theme, useTheme } from '@mui/material/styles'
 import createStyles from '@mui/styles/createStyles'
 import makeStyles from '@mui/styles/makeStyles'
-import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import FavoriteIcon from '@mui/icons-material/Favorite'
-import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight'
-import { Rating } from '@mui/material'
+import { ArrowBack as ArrowBackIcon } from '@/components/StrokeIcons'
+import { Favorite as FavoriteIcon } from '@/components/StrokeIcons'
+import { KeyboardArrowRight as KeyboardArrowRight } from '@/components/StrokeIcons'
 import clsx from 'clsx'
 import dayjs from 'dayjs'
 import { omit } from 'lodash-es'
@@ -40,12 +41,17 @@ const useStyles = makeStyles((theme: Theme) =>
       display: 'flex',
     },
     infoContainer: {
-      maxWidth: 240,
-      maxHeight: 320,
+      maxWidth: 280,
+      width: '100%',
+      fontSize: 13,
+      '& table': { width: '100%', borderCollapse: 'collapse' },
+      '& td': { padding: '5px 4px', verticalAlign: 'top' },
       margin: theme.spacing(0, 'auto'),
     },
     root: {
       padding: theme.spacing(1, 0),
+      fontSize: 12,
+      '& .MuiTypography-h5': { fontSize: 22, fontWeight: 700 },
       color: `${theme.palette.text.secondary} !important`,
     },
     tableCell: {
@@ -54,37 +60,45 @@ const useStyles = makeStyles((theme: Theme) =>
     },
   })
 )
-const MoreInfo: React.FC<{ record?: IndexListItemPorps }> = ({ record }) => {
+export const MoreInfo: React.FC<{
+  record?: IndexListItemPorps
+  hideTrigger?: boolean
+}> = ({ record, hideTrigger = false }) => {
   const classes = useStyles()
   const theme = useTheme()
   const matches = useIsmobile()
   const [t] = useTranslation()
   const router = useRouter()
-  const showPage = router.query.showPage as string
+  const pane = useDetailPane()
+  const showPage = pane ? pane.panel : (router.query.showPage as string)
+  const close = () => (pane ? pane.setPanel(null) : router.back())
 
   const open = () =>
-    router.push(
-      '/[gid]/[token]?showPage=info',
-      `/${record!.gid}/${record!.token}?showPage=info`
-    )
+    pane
+      ? pane.setPanel('info')
+      : router.push(
+          '/[gid]/[token]?showPage=info',
+          `/${record!.gid}/${record!.token}?showPage=info`
+        )
   return (
     <>
-      {matches ? (
-        <IconButton onClick={open} size="large">
-          <KeyboardArrowRight />
-        </IconButton>
-      ) : (
-        <CardActions>
-          <Button fullWidth onClick={open}>
-            {t('More')}
-          </Button>
-        </CardActions>
-      )}
+      {!hideTrigger &&
+        (matches ? (
+          <IconButton onClick={open} size="large">
+            <KeyboardArrowRight />
+          </IconButton>
+        ) : (
+          <CardActions>
+            <Button fullWidth onClick={open}>
+              {t('More')}
+            </Button>
+          </CardActions>
+        ))}
       <SlideUpDialog
         fullScreen={Boolean(matches)}
         fullWidth={!Boolean(matches)}
         open={showPage === 'info'}
-        onClose={() => router.back()}
+        onClose={close}
         scroll="paper"
       >
         {matches && (
@@ -93,7 +107,7 @@ const MoreInfo: React.FC<{ record?: IndexListItemPorps }> = ({ record }) => {
               <IconButton
                 edge="start"
                 color="inherit"
-                onClick={() => router.back()}
+                onClick={close}
                 size="large"
               >
                 <ArrowBackIcon />
@@ -165,16 +179,8 @@ const MobileInfoCard: React.FC<{ record: IndexListItemPorps }> = ({
       >
         <Grid item container alignItems="center" xs>
           <Typography variant="h5" color="textSecondary">
-            {record.rating}
+            <RatingScore value={record.rating} />
           </Typography>
-          <Rating
-            value={+(record.rating || 0)}
-            readOnly
-            precision={0.2}
-            max={5}
-            style={{ color: 'inherit' }}
-            size="small"
-          />
         </Grid>
         <Grid item container alignItems="center" justifyContent="center" xs={3}>
           <Typography align="center">{record.language}</Typography>
@@ -222,7 +228,13 @@ const DesktopInfoCard: React.FC<{ record: IndexListItemPorps }> = ({
         label={record.category}
         size="small"
       />
-      <Link color="inherit" href={`/?f_search=uploader:${record.uploader}`}>
+      <Link
+        color="inherit"
+        href={{
+          pathname: '/tagresult',
+          query: { tag: `uploader:${record.uploader}` },
+        }}
+      >
         <Typography component="p" variant="body2" align="center" gutterBottom>
           {record.uploader}
         </Typography>
@@ -245,15 +257,9 @@ const DesktopInfoCard: React.FC<{ record: IndexListItemPorps }> = ({
             <td>{t('G.GalleryInfo.rating')}:</td>
             <td>
               <Grid container alignItems="center">
-                <Rating
-                  name="rating"
-                  size="small"
-                  readOnly
-                  max={5}
-                  precision={0.1}
-                  value={record.rating ? +record.rating : 0}
-                />
-                <Typography variant="inherit">{record.rating}</Typography>
+                <Typography variant="inherit">
+                  <RatingScore value={record.rating} />
+                </Typography>
               </Grid>
             </td>
           </tr>

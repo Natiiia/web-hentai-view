@@ -19,7 +19,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import { ArrowBack as ArrowBackIcon } from '@/components/StrokeIcons'
 import dayjs from 'dayjs'
 import { useTranslation } from 'next-i18next'
 import { useRouter } from 'next/router'

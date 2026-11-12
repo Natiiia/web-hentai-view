@@ -2,6 +2,8 @@ const Axios = require('axios').default
 const { HttpProxyAgent } = require('http-proxy-agent')
 const { HttpsProxyAgent } = require('https-proxy-agent')
 
+// Proxy credentials belong in deployment configuration, never in source control.
+const proxyURL = process.env.EHV_PROXY_URL
 const axios = Axios.create({
   headers: {
     'User-Agent':
@@ -9,20 +11,11 @@ const axios = Axios.create({
     withCredentials: true,
   },
   maxRedirects: 2,
-  httpAgent: new HttpProxyAgent('http://Clash:JEpfb5tb@192.168.0.6:7890'),
-  httpsAgent: new HttpsProxyAgent('http://Clash:JEpfb5tb@192.168.0.6:7890'),
+  ...(proxyURL ? {
+    httpAgent: new HttpProxyAgent(proxyURL),
+    httpsAgent: new HttpsProxyAgent(proxyURL),
+  } : {}),
   proxy: false,
-})
-
-axios.interceptors.request.use((config) => {
-  const url = new URL(config.url, config.baseURL || 'http://localhost')
-  if (config.params) {
-    for (const [key, value] of Object.entries(config.params)) {
-      url.searchParams.append(key, value)
-    }
-  }
-  console.log(`[Axios] 请求完整 URL: ${url.href}`)
-  return config
 })
 
 module.exports = axios

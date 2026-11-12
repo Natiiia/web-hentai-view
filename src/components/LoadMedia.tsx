@@ -1,6 +1,6 @@
 import useInViewportWithDistance from '@/hooks/useInViewportWithDistance'
 import { CardMedia, CardMediaProps } from '@mui/material'
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import ProxyImg from './ProxyImg'
 interface LoadMediaProps extends CardMediaProps<'img'> {
@@ -14,19 +14,31 @@ const LoadMedia: React.FC<LoadMediaProps> = ({
   onLoad,
   ...rest
 }) => {
-  const [count, setCount] = useState(0)
+  const attempts = useRef(0)
+  const retryTimer = useRef<ReturnType<typeof setTimeout>>()
+  const clearRetry = useCallback(() => {
+    if (retryTimer.current !== undefined) clearTimeout(retryTimer.current)
+    retryTimer.current = undefined
+  }, [])
+  useEffect(() => {
+    attempts.current = 0
+    setWide(false)
+    clearRetry()
+    return clearRetry
+  }, [src, clearRetry])
   const [href, setHref] = useState<string | undefined>(
-    '/static/transparent.png'
+    '/ehentaiview/static/transparent.png'
   )
   const [wide, setWide] = useState(false)
   const [inview, ref] = useInViewportWithDistance<HTMLImageElement>(600)
   const reload = useCallback(() => {
-    if (count > 5) {
-      return
-    }
-    setCount(count + 1)
-    setHref(src + '?ts=' + Math.random())
-  }, [count, src])
+    if (!src || attempts.current > 5 || retryTimer.current !== undefined) return
+    retryTimer.current = setTimeout(() => {
+      retryTimer.current = undefined
+      attempts.current++
+      setHref(src + (src.includes('?') ? '&' : '?') + 'ts=' + Math.random())
+    }, 500)
+  }, [src])
 
   useEffect(() => {
     if (lazy) {
@@ -38,9 +50,7 @@ const LoadMedia: React.FC<LoadMediaProps> = ({
   return (
     <CardMedia ref={ref} {...rest}>
       <ProxyImg
-        onError={() => {
-          setTimeout(() => reload(), 500)
-        }}
+        onError={reload}
         style={{
           display: 'block',
           width: '100%',
@@ -49,6 +59,7 @@ const LoadMedia: React.FC<LoadMediaProps> = ({
         }}
         height={rest.height}
         onLoad={(e: React.SyntheticEvent<HTMLImageElement>) => {
+          clearRetry()
           onLoad?.(e)
           setWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight)
         }}

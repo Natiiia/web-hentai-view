@@ -1,26 +1,14 @@
+import FavoriteCategoryDrawer from '@/components/FavoriteCategoryDrawer'
 import { axios } from '@/apis'
 import LoadingIconButton from '@/components/LoadingButton'
 import useFavoritesInfo from '@/hooks/useFavoritesInfo'
+import { usePageActive } from '@/context/PageActivity'
 import { Detailpage, IndexListItemPorps } from '@/interface/gallery'
-import {
-  AppBar,
-  Grid,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  MenuItem,
-  SwipeableDrawer,
-  Toolbar,
-  Tooltip,
-  Typography,
-} from '@mui/material'
-import FavoriteIcon from '@mui/icons-material/Favorite'
-import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder'
-import FolderIcon from '@mui/icons-material/Folder'
-import { cloneDeep } from 'lodash-es'
+import { Alert, Button, ListItemIcon, ListItemText, MenuItem, Snackbar, Tooltip } from '@mui/material'
+import { Heart } from '@/components/StrokeIcons'
 import { useTranslation } from 'next-i18next'
-import React, { forwardRef, useState } from 'react'
+import { useRouter } from 'next/router'
+import React, { forwardRef, useEffect, useRef, useState } from 'react'
 import { mutate } from 'swr'
 
 interface FavIconButtonProps {
@@ -32,107 +20,99 @@ const FavIconButton = (
   { info, inMenu = false, onClick }: FavIconButtonProps,
   ref: React.ForwardedRef<HTMLLIElement>
 ) => {
-  const { data } = useFavoritesInfo()
-  const [open, setOpen] = useState(false)
+  const { data, mutate: refreshCategories } = useFavoritesInfo()
+  const active = usePageActive()
+  const router = useRouter()
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+  const [keyboard, setKeyboard] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const busy = useRef(false)
+  const mounted = useRef(true)
   const [t] = useTranslation()
-  const handleFavorite = async () => {
-    if (info.favoritelink !== '') {
-      update('favdel', '')
-    } else {
-      setOpen(true)
-    }
-  }
+  const favorite = typeof info.favoritelink === 'string' ? info.favoritelink.trim() : ''
+  const selected = Boolean(favorite)
+  const title = selected ? `取消收藏 · ${favorite}` : (t('G.Favorite.Add') as string)
+  useEffect(() => {
+    mounted.current = true
+    const close = () => { setAnchorEl(null); setMessage('') }
+    router.events.on('routeChangeStart', close)
+    return () => { mounted.current = false; router.events.off('routeChangeStart', close) }
+  }, [router.events])
+  useEffect(() => { if (!active) { setAnchorEl(null); setMessage('') } }, [active])
 
   const update = async (favcat: string | number, favoritelink: string) => {
+    if (busy.current) return
+    busy.current = true
     setLoading(true)
-    await axios.put(
-      `/api/favorites/add/${info.gid}/${info.token}?favcat=${favcat}`
-    )
-    setLoading(false)
-    mutate(`/api/gallery/${info.gid}/${info.token}`, (v: Detailpage) => {
-      const a = cloneDeep(v)
-      a.info.favoritelink = favoritelink
-      return a
-    })
+    setMessage('')
+    setAnchorEl(null)
+    try {
+      const response = await axios.put<{ error?: boolean }>(
+        `/ehentaiview/api/favorites/add/${info.gid}/${info.token}`,
+        undefined,
+        { params: { favcat }, timeout: 20000 }
+      )
+      if (response.data?.error) throw new Error('Favorite update rejected')
+      // The server caches detail for 60 seconds. Do not revalidate immediately:
+      // a stale response would overwrite the confirmed change.
+      await mutate(
+        `/ehentaiview/api/gallery/${info.gid}/${info.token}`,
+        (value: Detailpage | undefined) => value ? {
+          ...value, info: { ...value.info, favoritelink },
+        } : value,
+        false
+      )
+      // Count refresh failure must not turn a successful write into a failed one.
+      void refreshCategories().catch(() => {})
+      onClick?.()
+    } catch (_) {
+      if (mounted.current) setMessage('收藏更新失败，请重试；若请求超时，请稍后确认收藏状态。')
+    } finally {
+      busy.current = false
+      if (mounted.current) setLoading(false)
+    }
   }
-  return (
-    <>
-      {inMenu ? (
-        <MenuItem
-          ref={ref}
-          onClick={() => {
-            handleFavorite()
-            onClick?.()
-          }}
-        >
-          <ListItemIcon>
-            {info.favoritelink !== '' ? (
-              <FavoriteIcon />
-            ) : (
-              <FavoriteBorderIcon />
-            )}
-          </ListItemIcon>
-          <ListItemText
-            primary={info.favoritelink || (t('G.Favorite.Add') as string)}
-          />
-        </MenuItem>
-      ) : (
-        <Tooltip title={info.favoritelink || (t('G.Favorite.Add') as string)}>
-          <LoadingIconButton
-            loading={loading}
-            color="primary"
-            onClick={handleFavorite}
-          >
-            {info.favoritelink !== '' ? (
-              <FavoriteIcon />
-            ) : (
-              <FavoriteBorderIcon />
-            )}
-          </LoadingIconButton>
-        </Tooltip>
-      )}
-
-      {data && (
-        <SwipeableDrawer
-          anchor="right"
-          disableDiscovery
-          open={open}
-          onClose={() => setOpen(false)}
-          onOpen={() => setOpen(true)}
-        >
-          <AppBar position="static">
-            <Toolbar>
-              <Typography variant="h6">{t('Favorites')}</Typography>
-            </Toolbar>
-          </AppBar>
-          <List onClick={() => setOpen(false)} style={{ width: 250 }}>
-            {data.slice(1).map((o) => (
-              <ListItem
-                key={o.index}
-                button
-                onClick={() => update(o.index, o.favName)}
-              >
-                <ListItemIcon>
-                  <FolderIcon />
-                </ListItemIcon>
-                <ListItemText>
-                  <Grid container>
-                    <Grid item xs zeroMinWidth>
-                      <Typography noWrap>{o.favName}</Typography>
-                    </Grid>
-                    <Grid>
-                      <Typography>{o.count}</Typography>
-                    </Grid>
-                  </Grid>
-                </ListItemText>
-              </ListItem>
-            ))}
-          </List>
-        </SwipeableDrawer>
-      )}
-    </>
-  )
+  const handleFavorite = async (event: React.MouseEvent<HTMLElement>) => {
+    if (busy.current) return
+    if (selected) { void update('favdel', ''); return }
+    const anchor = event.currentTarget
+    setKeyboard(event.detail === 0)
+    setMessage('')
+    if (data?.length) { setAnchorEl(anchor); return }
+    busy.current = true
+    setLoading(true)
+    try {
+      const categories = await refreshCategories()
+      if (!categories?.length) throw new Error('No categories')
+      if (mounted.current && anchor.isConnected) setAnchorEl(anchor)
+    } catch (_) {
+      if (mounted.current) setMessage('收藏夹加载失败，请检查登录凭据后重试。')
+    } finally {
+      busy.current = false
+      if (mounted.current) setLoading(false)
+    }
+  }
+  const icon = <Heart color="error" sx={{ '& path': { fill: selected ? 'currentColor' : 'none' } }} />
+  return <>
+    {inMenu ? <MenuItem ref={ref} disabled={loading} onClick={handleFavorite}>
+      <ListItemIcon>{icon}</ListItemIcon><ListItemText primary={title} />
+    </MenuItem> : <Tooltip title={title}>
+        <LoadingIconButton id="detail-favorite-category-trigger" aria-label={title}
+          aria-pressed={selected} aria-haspopup={!selected ? 'menu' : undefined}
+          aria-expanded={!selected ? Boolean(anchorEl) : undefined}
+          loading={loading} disabled={loading} color="error" onClick={handleFavorite}>
+          {icon}
+        </LoadingIconButton>
+    </Tooltip>}
+    {data && <FavoriteCategoryDrawer triggerId="detail-favorite-category-trigger"
+      anchorEl={active ? anchorEl : null} keyboard={keyboard}
+      onClose={() => setAnchorEl(null)}
+      items={data.filter(item => Number.isInteger(Number(item.index)) && Number(item.index) >= 0 && Number(item.index) <= 9)}
+      onSelect={item => void update(item.index, item.favName)} />}
+    <Snackbar open={active && Boolean(message)} autoHideDuration={6000} onClose={() => setMessage('')}>
+      <Alert severity="error" onClose={() => setMessage('')} action={<Button color="inherit" onClick={() => setMessage('')}>知道了</Button>}>{message}</Alert>
+    </Snackbar>
+  </>
 }
-
 export default forwardRef(FavIconButton)

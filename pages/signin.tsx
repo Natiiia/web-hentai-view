@@ -4,21 +4,13 @@ import { languageMap } from '@/constant'
 import { LanguageSlideUpDialog } from '@/widgets/setting/Language'
 import CookieLogin from '@/widgets/signin/CookieLogin'
 import Login from '@/widgets/signin/Login'
-import {
-  Backdrop,
-  Box,
-  Button,
-  CircularProgress,
-  Container,
-  Link,
-  MobileStepper,
-  Typography,
-} from '@mui/material'
+import { Backdrop, Box, Button, Container, Link, MobileStepper, Typography } from '@mui/material'
+import CircularProgress from '@/components/GlassSpinner'
 import makeStyles from '@mui/styles/makeStyles'
-import KeyboardArrowLeftIcon from '@mui/icons-material/KeyboardArrowLeft'
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import TranslateIcon from '@mui/icons-material/Translate'
+import { KeyboardArrowLeft as KeyboardArrowLeftIcon } from '@/components/StrokeIcons'
+import { KeyboardArrowRight as KeyboardArrowRightIcon } from '@/components/StrokeIcons'
+import { OpenInNew as OpenInNewIcon } from '@/components/StrokeIcons'
+import { Translate as TranslateIcon } from '@/components/StrokeIcons'
 import { Alert } from '@mui/material'
 import { NextPage } from 'next'
 import { Trans, useTranslation } from 'next-i18next'
@@ -32,11 +24,10 @@ const useStyles = makeStyles((theme) => ({
     marginTop: theme.spacing(8),
     display: 'flex',
     flexDirection: 'column',
-    // alignItems: 'center',
   },
 
   form: {
-    width: '100%', // Fix IE 11 issue.
+    width: '100%',
     marginTop: theme.spacing(1),
   },
   submit: {

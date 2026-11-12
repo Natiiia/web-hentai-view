@@ -1,359 +1,269 @@
-import ColorChip from '@/components/ColorChip'
+import { Star } from './StrokeIcons'
+import RatingScore from './RatingScore'
+import { useSplitBrowse } from '@/context/SplitBrowse'
+import { useRememberGallery } from '@/context/ReadingHistory'
 import Link from '@/components/Link'
-import LoadMedia from '@/components/LoadMedia'
-import { LOCAL_HISTORY } from '@/constant'
-import useGalleryConfig from '@/hooks/useGalleryConfig'
-import useInViewportWithDistance from '@/hooks/useInViewportWithDistance'
+import ProxyImg from '@/components/ProxyImg'
+import GalleryCategoryBadge from './GalleryCategoryBadge'
 import { IndexListItemPorps } from '@/interface/gallery'
-import { useIsmobile } from '@/theme'
-import {
-  Card,
-  CardActionArea,
-  CardContent,
-  Grid,
-  Typography,
-} from '@mui/material'
-import { alpha, Theme } from '@mui/material/styles'
+import { GALLERY_ROW_HEIGHT } from '@/utils/galleryListCache'
+import { Theme } from '@mui/material/styles'
 import createStyles from '@mui/styles/createStyles'
 import makeStyles from '@mui/styles/makeStyles'
-import { Skeleton } from '@mui/material'
-import clsx from 'clsx'
+import { ChevronRightRounded as ChevronRightRounded } from '@/components/StrokeIcons'
 import dayjs from 'dayjs'
-import { uniqBy } from 'lodash-es'
-import { useRouter } from 'next/router'
-import React from 'react'
-import RatingInview from './RatingInview'
-function storageHistory(record: IndexListItemPorps) {
-  const his = JSON.parse(
-    localStorage.getItem(LOCAL_HISTORY) || '[]'
-  ) as IndexListItemPorps[]
+import React, { memo } from 'react'
 
-  his.unshift(record)
-
-  localStorage.setItem(
-    LOCAL_HISTORY,
-    JSON.stringify(uniqBy(his, 'gid').slice(0, 50))
-  )
-}
-
-const useMobileStyles = makeStyles<Theme, { showTag: boolean }>(
-  (theme: Theme) =>
-    createStyles({
-      root: { minHeight: (props) => (props.showTag ? 171 : 136) },
-      img: {
-        width: 95,
-        height: 136,
-      },
-      title: {
-        fontSize: '10pt',
-        overflow: 'hidden',
-        WebkitLineClamp: 3,
-        WebkitBoxOrient: 'vertical',
-        textOverflow: 'ellipsis',
-        display: '-webkit-box',
-      },
-      full: {
-        height: '100%',
-        width: '100%',
-      },
-      gutterBottom: { marginBottom: theme.spacing(0.5) },
-      content: { padding: theme.spacing(1) },
-      tagContent: {
-        margin: theme.spacing(1),
-        padding: 0,
-        overflow: 'hidden',
-        height: 19,
-      },
-      tag: {
-        display: 'inline-block',
-        fontWeight: 'bold',
-        padding: '1px 4px',
-        margin: '0 2px 5px 2px',
-        borderRadius: 5,
-        border:
-          theme.palette.mode === 'dark'
-            ? '1px solid #989898'
-            : '1px solid #ddd',
-        background: theme.palette.mode === 'dark' ? '#4f535b' : '',
-        color: theme.palette.mode === 'dark' ? '#ddd' : '#666',
-      },
-      watched: {
-        color: theme.palette.mode === 'dark' ? '#f1f1f1' : '#fff',
-        borderColor: alpha('#1357df', 0.9),
-        background: alpha('#1357df', 0.9),
-      },
-    })
-)
-export const MobileLoadingCard = () => {
-  const classes = useMobileStyles({ showTag: false })
-
-  return (
-    <Card className={classes.root}>
-      <Grid container wrap={'nowrap'}>
-        <Grid item>
-          <Skeleton
-            animation="wave"
-            className={classes.img}
-            variant="rectangular"
-          />
-        </Grid>
-        <Grid item xs>
-          <div className={clsx(classes.content, classes.full)}>
-            <Grid container direction="column" className={classes.full}>
-              <Grid item xs>
-                <Skeleton animation="wave" variant="text" width="90%" />
-              </Grid>
-              <Grid
-                item
-                container
-                wrap="nowrap"
-                className={classes.gutterBottom}
-              >
-                <Skeleton animation="wave" variant="text" width="70%" />
-              </Grid>
-              <Grid item container wrap="nowrap">
-                <Skeleton animation="wave" variant="text" width="30%" />
-              </Grid>
-            </Grid>
-          </div>
-        </Grid>
-      </Grid>
-    </Card>
-  )
-}
-export const MobileCard: React.FC<{ record: IndexListItemPorps }> = ({
-  record,
-}) => {
-  const router = useRouter()
-  const [config] = useGalleryConfig()
-  const [inview, ref] = useInViewportWithDistance(600)
-  const showTag =
-    (config.showTag === 'watched'
-      ? /\/?watched/.test(router.pathname)
-      : config.showTag) && record.tags?.length > 0
-  const classes = useMobileStyles({ showTag })
-  return (
-    <Card className={classes.root} ref={ref}>
-      {inview && (
-        <Link naked href="/[gid]/[token]" as={`/${record.gid}/${record.token}`}>
-          <CardActionArea onClick={() => storageHistory(record)}>
-            <Grid container wrap={'nowrap'}>
-              <Grid item>
-                <LoadMedia
-                  alt={record.title}
-                  src={record.thumb}
-                  title={record.title}
-                  className={classes.img}
-                  lazy
-                />
-              </Grid>
-              <Grid item xs>
-                <div className={clsx(classes.content, classes.full)}>
-                  <Grid container direction="column" className={classes.full}>
-                    <Grid item xs>
-                      <Typography
-                        gutterBottom
-                        className={classes.title}
-                        title={record.title}
-                      >
-                        {record.title}
-                      </Typography>
-                    </Grid>
-                    <Grid
-                      item
-                      container
-                      wrap="nowrap"
-                      className={classes.gutterBottom}
-                      spacing={1}
-                      alignItems="center"
-                    >
-                      <Grid item xs>
-                        <RatingInview
-                          value={record?.rating ? +record.rating : 0}
-                        />
-                      </Grid>
-                      <Grid item>
-                        <Typography
-                          variant="body2"
-                          color="textPrimary"
-                          component="span"
-                        >
-                          {/((chinese)|(中国翻訳)|(汉化))/.test(record.title) &&
-                            'ZH'}
-                        </Typography>
-                      </Grid>
-                      <Grid item>
-                        <Typography
-                          variant="body2"
-                          color="textPrimary"
-                          component="span"
-                        >
-                          {record.filecount + 'P'}
-                        </Typography>
-                      </Grid>
-                    </Grid>
-                    <Grid item container wrap="nowrap" alignItems="center">
-                      <Grid item xs>
-                        <ColorChip
-                          variant="outlined"
-                          label={record.category}
-                          size="small"
-                        />
-                      </Grid>
-                      <Grid item>
-                        <Typography
-                          variant="body2"
-                          color="textPrimary"
-                          component="span"
-                        >
-                          {dayjs(record.posted).format('YYYY-MM-DD HH:mm')}
-                        </Typography>
-                      </Grid>
-                    </Grid>
-                  </Grid>
-                </div>
-              </Grid>
-            </Grid>
-            {showTag && (
-              <ul className={classes.tagContent}>
-                {record.tags.map((o) => (
-                  <li
-                    key={o.tagName}
-                    className={clsx(classes.tag, {
-                      [classes.watched]: o.watched,
-                    })}
-                  >
-                    {o.tagName}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardActionArea>
-        </Link>
-      )}
-    </Card>
-  )
-}
-
-const useStyles = makeStyles((theme: Theme) =>
+export const useGalleryRowStyles = makeStyles((theme: Theme) =>
   createStyles({
-    title: { fontSize: '10pt', height: 36, overflow: 'hidden' },
-    card: { margin: theme.spacing(0, 'auto') },
+    item: { height: GALLERY_ROW_HEIGHT, margin: 0, minWidth: 0 },
+    row: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 12,
+      width: '100%',
+      height: GALLERY_ROW_HEIGHT,
+      boxSizing: 'border-box',
+      padding: '12px 14px',
+      color: theme.palette.text.primary,
+      borderBottom: `1px solid ${theme.palette.divider}`,
+      background: 'transparent',
+      textDecoration: 'none',
+      touchAction: 'manipulation',
+      '&:active': { background: theme.palette.action.selected },
+      '&:focus-visible': {
+        outline: `2px solid ${theme.palette.primary.main}`,
+        outlineOffset: -2,
+      },
+      '@media (hover: hover)': {
+        '&:hover': { background: theme.palette.action.hover },
+      },
+    },
+    image: {
+      display: 'block',
+      flex: '0 0 62px',
+      width: 62,
+      height: 86,
+      objectFit: 'cover',
+      borderRadius: 14,
+      background: theme.palette.action.hover,
+    },
+    body: {
+      flex: 1,
+      minWidth: 0,
+      height: 86,
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    title: {
+      fontSize: 13,
+      fontWeight: 500,
+      lineHeight: '17px',
+      margin: 0,
+      display: '-webkit-box',
+      WebkitLineClamp: 2,
+      WebkitBoxOrient: 'vertical',
+      overflow: 'hidden',
+      overflowWrap: 'anywhere',
+    },
+    meta: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: 16,
+      fontSize: 11,
+      lineHeight: '16px',
+      color: theme.palette.text.secondary,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      '& > span': {
+        display: 'inline-flex',
+        alignItems: 'center',
+        height: 16,
+        lineHeight: '16px',
+        gap: '3px !important',
+        flexShrink: 0,
+      },
+      '& [data-ui-tone="rating"]': { display: 'block', lineHeight: '16px' },
+      '& svg': { display: 'block', width: 11, height: 11, fontSize: 11, flexShrink: 0, alignSelf: 'center' },
+    },
+    secondary: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      fontSize: 10,
+      lineHeight: '13px',
+      color: theme.palette.text.secondary,
+    },
+    subtitle: {
+      flex: 1,
+      minWidth: 0,
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+    },
+    date: { flexShrink: 0 },
+    arrow: {
+      flex: '0 0 16px',
+      width: 16,
+      height: 16,
+      color: theme.palette.text.disabled,
+      alignSelf: 'flex-start',
+      marginTop: 2,
+    },
+    placeholder: {
+      height: GALLERY_ROW_HEIGHT,
+      boxSizing: 'border-box',
+      padding: '12px 14px',
+      display: 'flex',
+      alignItems: 'center',
+      gap: 12,
+      borderBottom: `1px solid ${theme.palette.divider}`,
+      '& > span': {
+        width: 62,
+        height: 86,
+        borderRadius: 14,
+        background: theme.palette.action.hover,
+      },
+      '& > div': { flex: 1 },
+      '& i': {
+        display: 'block',
+        width: '78%',
+        height: 10,
+        margin: '8px 0',
+        borderRadius: 4,
+        background: theme.palette.action.hover,
+      },
+      '& i:last-child': { width: '45%' },
+    },
   })
 )
 
-export const DesktopLoadingCard = () => {
-  const classes = useStyles()
-  return (
-    <Card className={classes.card}>
-      <Skeleton variant="rectangular" animation="wave" height={350} />
-      <Skeleton
-        animation="wave"
-        height={10}
-        width="80%"
-        style={{ margin: '16px 8px' }}
-      />
-      <Skeleton
-        animation="wave"
-        height={10}
-        width="50%"
-        style={{ margin: '16px 8px' }}
-      />
-    </Card>
-  )
-}
-
-export const DesktopCard: React.FC<{ record: IndexListItemPorps }> = ({
-  record,
-}) => {
-  const classes = useStyles()
-
-  return (
-    <Card className={classes.card}>
-      <Link naked href="/[gid]/[token]" as={`/${record.gid}/${record.token}`}>
-        <CardActionArea onClick={() => storageHistory(record)}>
-          <LoadMedia
-            alt={record.title}
-            src={record.thumb}
-            title={record.title}
-            height={350}
-            lazy
-          />
-          <CardContent>
-            <Typography
-              gutterBottom
-              align="center"
-              className={classes.title}
-              component="h2"
-              title={record.title}
-            >
-              {record.title}
-            </Typography>
-            <Grid container alignItems="center" justifyContent="space-between">
-              <ColorChip
-                variant="outlined"
-                label={record.category}
-                size="small"
-              />
-              <RatingInview value={+record.rating} />
-            </Grid>
-            <Grid container spacing={1}>
-              <Grid item xs>
-                <Typography
-                  variant="body2"
-                  color="textPrimary"
-                  component="span"
-                >
-                  {dayjs(record.posted).format('YYYY-MM-DD HH:mm')}
-                </Typography>
-              </Grid>
-              <Grid item>
-                <Typography
-                  variant="body2"
-                  color="textPrimary"
-                  component="span"
-                >
-                  {/((chinese)|(中国翻訳)|(汉化))/.test(record.title) && 'ZH'}
-                </Typography>
-              </Grid>
-              <Grid item>
-                <Typography
-                  variant="body2"
-                  color="textPrimary"
-                  component="span"
-                >
-                  {record.filecount}P
-                </Typography>
-              </Grid>
-            </Grid>
-          </CardContent>
-        </CardActionArea>
-      </Link>
-    </Card>
-  )
-}
-
 export const LoadingCard = () => {
-  const matches = useIsmobile()
-
-  return matches ? (
-    <Grid item xs={12}>
-      <MobileLoadingCard />
-    </Grid>
-  ) : (
-    <Grid item xs>
-      <DesktopLoadingCard />
-    </Grid>
+  const classes = useGalleryRowStyles()
+  return (
+    <div className={classes.placeholder} aria-hidden="true">
+      <span />
+      <div>
+        <i />
+        <i />
+        <i />
+      </div>
+    </div>
   )
 }
-const GalleryCard: React.FC<{ record: IndexListItemPorps }> = ({ record }) => {
-  const matches = useIsmobile()
-  if (matches === null) return null
 
-  return matches ? (
-    <MobileCard record={record} />
-  ) : (
-    <DesktopCard record={record} />
-  )
+interface GalleryCardProps {
+  record: IndexListItemPorps
+  showTags?: boolean
+  onOpen?: (gid: string) => void
+  position?: number
 }
+
+const GalleryCard = memo(
+  ({ record, showTags = false, onOpen, position }: GalleryCardProps) => {
+    const split = useSplitBrowse()
+    const remember = useRememberGallery()
+    const classes = useGalleryRowStyles()
+    const tags = showTags
+      ? record.tags
+          ?.filter(tag => !/^(?:language:)?translated$/i.test(tag.tagName.trim()))
+          .slice(0, 3)
+          .map((tag) => tag.tagName)
+          .join(' · ')
+      : ''
+    return (
+      <article
+        className={classes.item}
+        role="listitem"
+        aria-posinset={position}
+        aria-setsize={-1}
+      >
+        <Link
+          naked
+          prefetch={false}
+          href="/[gid]/[token]"
+          as={`/${record.gid}/${record.token}`}
+          className={classes.row}
+          aria-current={
+            split?.selected?.gid === String(record.gid) ? 'true' : undefined
+          }
+          style={
+            split?.selected?.gid === String(record.gid)
+              ? {
+                  background: 'var(--ui-selected-surface, rgba(119, 99, 211, 0.10))',
+                  boxShadow: 'inset 3px 0 #7964cf',
+                }
+              : undefined
+          }
+          onClick={(event) => {
+            onOpen?.(String(record.gid))
+            remember(record)
+            if (
+              split &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey &&
+              !event.altKey &&
+              event.button === 0
+            ) {
+              event.preventDefault()
+              split.open({
+                gid: String(record.gid),
+                token: record.token,
+                title: record.title,
+              })
+            }
+          }}
+        >
+          <ProxyImg
+            className={classes.image}
+            src={record.thumb || '/ehentaiview/static/transparent.png'}
+            alt=""
+            width={62}
+            height={86}
+            loading="lazy"
+            decoding="async"
+            onError={(event) => {
+              const image = event.currentTarget
+              image.onerror = null
+              if (!image.src.endsWith('/ehentaiview/static/transparent.png'))
+                image.src = '/ehentaiview/static/transparent.png'
+            }}
+          />
+          <div className={classes.body}>
+            <h2 className={classes.title} title={record.title}>
+              {record.title}
+            </h2>
+            <div className={classes.meta}>
+              <GalleryCategoryBadge category={record.category} />
+              <span>
+                {record.filecount}P
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                <Star sx={{ fontSize: 11, width: 11, height: 11 }} /><RatingScore value={record.rating} />
+              </span>
+            </div>
+            <div className={classes.secondary}>
+              <span className={classes.subtitle}>
+                {tags || record.uploader || ''}
+              </span>
+              <time
+                className={classes.date}
+                title={dayjs(record.posted).format('YYYY-MM-DD HH:mm')}
+              >
+                {dayjs(record.posted).format('MM-DD HH:mm')}
+              </time>
+            </div>
+          </div>
+          <ChevronRightRounded className={classes.arrow} />
+        </Link>
+      </article>
+    )
+  }
+)
+GalleryCard.displayName = 'GalleryCard'
 export default GalleryCard

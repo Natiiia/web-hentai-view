@@ -33,4 +33,39 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
+# Private, server-only authentication for this installation
+/.local/
+
 tsconfig.tsbuildinfo
+
+# Per-account filter preferences persisted by the NAS
+/data/
+
+# macOS AppleDouble metadata
+._*
+
+# Private deployment configuration and runtime data
+.env
+.env.*
+!.env.example
+/library/
+/backups/
+/backup/
+/.ui-preview/
+*.log
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.pem
+*.key
+/server/src/utils/config.json
+/server/src/utils/cookies_back.js
+/local-auth.json
+/docker-compose.override.yml
+/compose.override.yml
+# Dependencies and native build outputs at any depth
+**/node_modules/
+/server/native/build/

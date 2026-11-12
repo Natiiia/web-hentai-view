@@ -1,8 +1,8 @@
+const { upstreamFilterParams } = require('../filters/filterResults')
 const axios = require('../axios')
 const { baseApiURL, baseURL, gallerytorrentsURL } = require('../config/api')
 const {
   parseGalleryList,
-  // parseHTMLAnchorElement,
   parseDetailPageCommentList,
   parseDetailPageList,
   parseDetailPageTagList,
@@ -60,45 +60,37 @@ async function gdata(gidlist, cookies) {
   return res
 }
 
-async function galleryList({ page, f_search }, cookies) {
-  let next = null
-  if (page > 0) {
-    console.log(global.myGlobalCache)
-    const parsed = new URL(global.myGlobalCache[GalleryMode.FrontPage])
-    next = parsed.searchParams.get('next')
-  }
-
+async function galleryList({ next, f_search, filters }, cookies, request = {}) {
   const res = await axios.get(`${baseURL}`, {
     headers: {
       Cookie: cookies,
     },
-    params: { next, f_search, inline_set: 'dm_l' },
+    params: {
+      next,
+      f_search,
+      inline_set: 'dm_l',
+      ...upstreamFilterParams(filters),
+    },
+    timeout: 12000,
     maxRedirects: 2,
+    ...request,
   })
-  const document = new JSDOM(res.data).window.document
-  let list = []
-  let total = 0
-  if (document.body.innerHTML === '') {
-    throw new Error('[sad panda] no login!')
-  }
-
-  if (document.body.innerHTML.includes('No hits found')) {
-    return { list: [], total: 0 }
-  }
-
+  const dom = new JSDOM(res.data)
+  const document = dom.window.document
   try {
-    const res = parseGalleryList(document, GalleryMode.FrontPage)
-    total = res.total
-    list = res.list
-    if (list.length === 0) throw new Error('parse faild')
-  } catch (error) {
-    console.error(error)
+    if (document.body.innerHTML === '') {
+      throw new Error('[sad panda] no login!')
+    }
+    if (document.body.innerHTML.includes('No hits found')) {
+      return { list: [], total: 0, next: null, nexturl: null }
+    }
+    return parseGalleryList(document, GalleryMode.FrontPage)
+  } finally {
+    dom.window.close()
   }
-
-  return { list, total }
 }
 
-async function galleryDetail({ gid, token }, cookies) {
+async function galleryDetail({ gid, token }, cookies, request = {}) {
   let list = { list: [], total: 0 }
   let commentList = []
   let tagList = []
@@ -107,47 +99,78 @@ async function galleryDetail({ gid, token }, cookies) {
   const res = await axios.get(`${baseURL}/g/${gid}/${token}?inline_set=ts_l`, {
     headers: { Cookie: cookies },
     maxRedirects: 2,
+    timeout: 20000,
+    ...request,
   })
-  const document = new JSDOM(res.data).window.document
-  if (document.body.textContent === 'Key missing, or incorrect key provided.')
-    throw new Error('[404]Key missing, or incorrect key provided.')
-  list = parseDetailPageList(document)
-  commentList = parseDetailPageCommentList(document)
-  tagList = parseDetailPageTagList(document)
-  info = parseDetailPageInfo(document, res.data)
-  // tagList = translated(tagList)
+  const dom = new JSDOM(res.data)
+  const document = dom.window.document
+  try {
+    if (document.body.textContent === 'Key missing, or incorrect key provided.')
+      throw new Error('[404]Key missing, or incorrect key provided.')
+    list = parseDetailPageList(document)
+    commentList = parseDetailPageCommentList(document)
+    tagList = parseDetailPageTagList(document)
+    info = parseDetailPageInfo(document, res.data)
 
-  return { list, commentList, tagList, info }
+    return { list, commentList, tagList, info }
+  } finally {
+    dom.window.close()
+  }
 }
-async function galleryDetailPage({ gid, token, p }, cookies) {
-  const res = await axios.get(`${baseURL}/g/${gid}/${token}?p=${p}`, {
-    headers: { Cookie: cookies },
-  })
-  const document = new JSDOM(res.data).window.document
-  return parseDetailPageList(document)
+async function galleryDetailPage({ gid, token, p }, cookies, request = {}) {
+  const res = await axios.get(
+    `${baseURL}/g/${gid}/${token}?p=${p}&inline_set=ts_l`,
+    {
+      headers: { Cookie: cookies },
+      timeout: 20000,
+      ...request,
+    }
+  )
+  const dom = new JSDOM(res.data)
+  try {
+    return parseDetailPageList(dom.window.document)
+  } finally {
+    dom.window.close()
+  }
 }
-async function loadImg(url, cookies) {
-  let count = 0
-  async function load() {
+async function loadImg(url, cookies, request = {}) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await axios.get(url, { headers: { Cookie: cookies } })
-      const document = new JSDOM(res.data).window.document
-      return parseBigImg(document)
+      const response = await axios.get(url, {
+        headers: { Cookie: cookies },
+        timeout: 15000,
+        ...request,
+      })
+      const dom = new JSDOM(response.data)
+      try {
+        return parseBigImg(dom.window.document)
+      } finally {
+        dom.window.close()
+      }
     } catch (error) {
-      if (count++ > 3) throw new Error('')
-      return await load()
+      if (
+        attempt ||
+        error.response ||
+        error.__CANCEL__ ||
+        request.cancelToken?.reason
+      )
+        throw error
+      await new Promise((resolve) => setTimeout(resolve, 500))
     }
   }
-  return await load()
 }
 
 async function gallerytorrentsList({ gid, token }, cookies) {
   const res = await axios.get(`${gallerytorrentsURL}?gid=${gid}&t=${token}`, {
     headers: { Cookie: cookies },
+    timeout: 15000,
   })
-  const document = new JSDOM(res.data).window.document
-
-  return parseTorrentList(document)
+  const dom = new JSDOM(res.data)
+  try {
+    return parseTorrentList(dom.window.document)
+  } finally {
+    dom.window.close()
+  }
 }
 
 module.exports = {

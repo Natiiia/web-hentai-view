@@ -3,10 +3,33 @@ const { login, validateLogin, getUserSetting } = require('./userApi')
 const { getCookieString } = require('../utils/cookies')
 const cache = require('../cache')
 const router = express.Router()
+const { cookieStatus, saveLocalCookies } = require('../localAuth')
 
 const cookieOption = (req) => ({
   maxAge: 6 * 31 * 24 * 60 * 60 * 1000,
   path: '/',
+})
+
+router.get('/cookies', (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  res.json({ error: false, ...cookieStatus() })
+})
+router.put('/cookies', async (req, res) => {
+  res.set('Cache-Control', 'no-store')
+  try {
+    const status = await saveLocalCookies(req.body)
+    cache.flushAll()
+    for (const name of ['ipb_member_id', 'ipb_pass_hash', 'igneous', 'uconfig'])
+      res.clearCookie(name, { path: '/' })
+    res.json({ error: false, ...status })
+  } catch (error) {
+    res
+      .status(error.status || 500)
+      .json({
+        error: true,
+        message: error.status ? error.message : 'Cookies 保存失败，请重试',
+      })
+  }
 })
 
 router.post('/login', async (req, res) => {
@@ -29,8 +52,6 @@ router.post('/login', async (req, res) => {
     getCookieString(userCookie)
   )
   Object.entries({ ...setingCookie, ...userCookie }).forEach(([key, value]) => {
-    // if (key === 'igneous' && value === 'mystery')
-    //   throw new Error('[login faild] User cookie "igneous" value error')
     res.cookie(key, value, cookieOption(req))
   })
   res.send({ error: false, message: content })

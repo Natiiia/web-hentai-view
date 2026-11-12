@@ -1,7 +1,8 @@
 import Layout from '@/components/Layout'
+import ChineseFilterButton from '@/components/ChineseFilterButton'
+import { withChinese } from '@/utils/searchQuery'
 import GalleryList from '@/components/GalleryList'
-import { IconButton } from '@mui/material'
-import CloseIcon from '@mui/icons-material/Close'
+import { Box } from '@mui/material'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 import { useRouter } from 'next/router'
 import React from 'react'
@@ -9,24 +10,59 @@ import React from 'react'
 const Result = () => {
   const router = useRouter()
 
-  const f_search = decodeURIComponent(router.query.f_search as string)
+  const f_search =
+    typeof router.query.f_search === 'string' ? router.query.f_search : ''
+  const chinese = router.query.chinese !== '0'
+  const effectiveQuery = withChinese(f_search, chinese)
 
+  const changeChinese = (value: boolean) =>
+    void router.replace(
+      {
+        pathname: router.pathname,
+        query: { ...router.query, chinese: value ? '1' : '0' },
+      },
+      undefined,
+      { shallow: true }
+    )
   return (
     <Layout
       title={f_search}
-      showBack
-      tool={
-        <>
-          <IconButton onClick={() => router.push('/search')} size="large">
-            <CloseIcon />
-          </IconButton>
-          {/* <IconButton edge="end">
-            <TuneIcon />
-          </IconButton> */}
-        </>
+      mobileActions={
+        <ChineseFilterButton
+          compact
+          selected={chinese}
+          onChange={changeChinese}
+        />
       }
     >
-      <GalleryList key={f_search} mode="index" f_search={f_search} />
+      <Box
+        sx={{
+          p: 1,
+          display: 'none',
+          '@media (min-width:768px)': { display: 'block' },
+        }}
+      >
+        <ChineseFilterButton
+          selected={chinese}
+          onChange={(value) =>
+            void router.replace(
+              {
+                pathname: router.pathname,
+                query: { ...router.query, chinese: value ? '1' : '0' },
+              },
+              undefined,
+              { shallow: true }
+            )
+          }
+        />
+      </Box>
+      {router.isReady && (
+        <GalleryList
+          key={effectiveQuery}
+          mode="index"
+          f_search={effectiveQuery}
+        />
+      )}
     </Layout>
   )
 }

@@ -1,24 +1,38 @@
+import { profileHeaders } from '@/utils/viewerProfile'
 import Axios from 'axios'
 import Router from 'next/router'
-import { DetailPageListItemProps } from '@/interface/gallery'
+import { clearGalleryLists } from '@/utils/galleryListCache'
 export const axios = Axios.create({})
-// const maxQueueLength = 8
-// let count = 0
-// axios.interceptors.request.use((req) => {
-//   return new Promise((resolve, reject) => {
-//     const fn = () => {
-//       if (count < maxQueueLength) {
-//         count++
-//         return resolve(req)
-//       }
-//       requestAnimationFrame(fn)
-//     }
-//     fn()
-//   })
-// })
+axios.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/api/')) config.url = '/ehentaiview' + config.url
+  if (config.url?.startsWith('/ehentaiview/api/'))
+    config.headers = { ...config.headers, ...profileHeaders() }
+  return config
+})
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      error.response?.data?.code === 'PROFILE_REQUIRED' &&
+      typeof window !== 'undefined'
+    )
+      window.dispatchEvent(new Event('viewer-profile-required'))
+    return Promise.reject(error)
+  }
+)
 
-axios.interceptors.response.use((res) => {
-  // count--
+axios.interceptors.response.use(async (res) => {
+  if (
+    !res.data.error &&
+    res.config.method !== 'get' &&
+    /^\/ehentaiview\/api\/user\/(login|logout|cookies)$/.test(
+      res.config.url || ''
+    )
+  ) {
+    await clearGalleryLists()
+    if (typeof window !== 'undefined')
+      window.dispatchEvent(new Event('gallery-auth-changed'))
+  }
   if (res.data.error && res.data.message?.includes('No login')) {
     Router.replace('/signin')
   }
@@ -36,7 +50,7 @@ export type UserPayload = {
 export async function login(payload: UserPayload) {
   return (
     await axios.post<{ error: boolean; message: string }>(
-      '/api/user/login',
+      '/ehentaiview/api/user/login',
       payload
     )
   ).data
@@ -47,24 +61,7 @@ export interface loadImgRes {
   url: string
   retryURL: string
 }
-export async function loadImg(url: string) {
-  const res = await axios.get<loadImgRes>('/api/gallery/loadImg', {
-    params: { url },
-  })
-  return res.data
-}
-
 export async function setting() {
-  const res = await axios.post('/api/user/setting')
+  const res = await axios.post('/ehentaiview/api/user/setting')
   return res.data
-}
-
-export async function loadMorePage(url: string) {
-  const res = await axios.get<{
-    error: boolean
-    list: DetailPageListItemProps[]
-    total: number
-  }>(url)
-  if (res.data.error) throw new Error('')
-  return res.data.list
 }

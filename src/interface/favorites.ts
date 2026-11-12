@@ -1,5 +1,5 @@
 export interface FavoritesInfoProps {
-  index: number
+  index: number | 'all'
   favName: string
-  count: number
+  count: number | null
 }

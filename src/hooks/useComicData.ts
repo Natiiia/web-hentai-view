@@ -1,91 +1,120 @@
+import { useRouter } from 'next/router'
 import { EVENT_LOAD_MORE_PAGE } from '@/constant'
 import {
   ComicListDataSourceProps,
   getPageWithRetry,
+  getComicPage,
   mergeData,
+  pageSize,
 } from '@/widgets/comic/utils'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cache, mutate } from 'swr'
-import useComicReadPageHistory from './useComicReadPageHistory'
 import useEventManager from './useEventListenerEnhance'
 import useSharedState from './useSharedState'
+import { useBookResource } from '@/utils/bookResourceCache'
 
-function noop() {}
 interface UseCommicDataOptions {
   onlyInitData: boolean
-}
-const defaultOpts: UseCommicDataOptions = {
-  onlyInitData: false,
 }
 export default function useComicData(
   comicUrl: string,
   opts?: UseCommicDataOptions
 ) {
-  const { onlyInitData } = opts || defaultOpts
-  const comicPagesKey = `${comicUrl}/read`
-  const [, setComicReadPageHistory] = useComicReadPageHistory()
-  const [loadedPageKeys, setLoadedPageKeys] = useState<boolean[]>([true])
+  const onlyInitData = opts?.onlyInitData || false
+  const local = useRouter().query.local === '1'
+  const comicPagesKey = `${comicUrl}${local ? '/local' : ''}/read`
+  useBookResource(comicUrl, comicPagesKey)
   const loadMorePage$ = useEventManager(EVENT_LOAD_MORE_PAGE)
   const res = useSharedState<ComicListDataSourceProps>(comicPagesKey, {
     current: 0,
-    list: [],
+    pages: {},
     total: 0,
   })
-  const { data } = res
-  if (!cache.has(comicPagesKey)) cache.set(comicPagesKey, data)
+  const dataRef = useRef(res.data)
+  dataRef.current = res.data
+  const batches = useRef(new Set<number>())
+  const failures = useRef(new Set<number>())
+  const [loadError, setLoadError] = useState('')
+  const scope = useRef(comicPagesKey)
+  scope.current = comicPagesKey
+  if (!cache.has(comicPagesKey)) cache.set(comicPagesKey, res.data)
   useEffect(() => {
-    const fn = async () => {
-      let res = await getPageWithRetry(`/api/gallery${comicUrl}/0`)
-      res.list.forEach((o) => (o!.aspectratio = 210 / 297))
-      mutate(
-        comicPagesKey,
-        (data: ComicListDataSourceProps) => ({
-          ...data,
-          total: res.total,
-          list: res.list,
-        }),
-        false
+    scope.current = comicPagesKey
+    batches.current.clear()
+    failures.current.clear()
+    setLoadError('')
+  }, [comicPagesKey])
+  const loadBatch = useCallback(
+    async (pageIndex: number) => {
+      const current = dataRef.current
+      if (
+        pageIndex < 0 ||
+        (current?.total && pageIndex * pageSize >= current.total)
       )
-    }
-    if ((!data || data.list.length === 0) && onlyInitData) {
-      fn()
-    }
-  }, [comicPagesKey, comicUrl, data, onlyInitData])
-
+        return
+      if (batches.current.has(pageIndex) || failures.current.has(pageIndex))
+        return
+      if (getComicPage(current, pageIndex * pageSize)) return
+      batches.current.add(pageIndex)
+      try {
+        const page = await getPageWithRetry(
+          `/ehentaiview/api/gallery${comicUrl}/${pageIndex}${
+            local ? '?local=1' : ''
+          }`
+        )
+        if (scope.current !== comicPagesKey) return
+        const list = page.list.map((item) =>
+          item ? { ...item, aspectratio: item.aspectratio || 210 / 297 } : item
+        )
+        await mutate(
+          comicPagesKey,
+          (previous: ComicListDataSourceProps) => ({
+            ...previous,
+            total: page.total,
+            pages: mergeData(
+              previous?.pages || {},
+              list,
+              pageIndex,
+              page.total,
+              previous?.total || 0
+            ),
+          }),
+          false
+        )
+        failures.current.delete(pageIndex)
+        if (!failures.current.size) setLoadError('')
+      } catch (_) {
+        if (scope.current !== comicPagesKey) return
+        failures.current.add(pageIndex)
+        setLoadError('阅读分页加载失败，请点击重试')
+      } finally {
+        if (scope.current === comicPagesKey) batches.current.delete(pageIndex)
+      }
+    },
+    [comicUrl, comicPagesKey, local]
+  )
   useEffect(() => {
-    if (onlyInitData) return noop
-    return loadMorePage$.subscribe(async (pageIndex: number) => {
-      if (loadedPageKeys[pageIndex]) return
-      setLoadedPageKeys((t) => {
-        t[pageIndex] = true
-        return t
-      })
-
-      let res = await getPageWithRetry(`/api/gallery${comicUrl}/${pageIndex}`)
-      res.list.forEach((o) => (o!.aspectratio = 210 / 297))
-
-      mutate(
-        comicPagesKey,
-        (data: ComicListDataSourceProps) => ({
-          ...data,
-          total: res.total,
-          list: mergeData(data?.list || [], res.list, pageIndex, res.total),
-        }),
-        false
-      )
+    if (onlyInitData && !res.data?.total) void loadBatch(0)
+  }, [onlyInitData, res.data?.total, loadBatch])
+  useEffect(() => {
+    if (onlyInitData) return
+    return loadMorePage$.subscribe((pageIndex: number) => {
+      void loadBatch(pageIndex)
     })
-  }, [comicPagesKey, comicUrl, loadedPageKeys, loadMorePage$, onlyInitData])
-
-  useEffect(() => {
-    if (onlyInitData) return noop
-    if (typeof data?.current === 'number') {
-      setComicReadPageHistory((t) => {
-        if (data.current === 0) delete t[comicPagesKey]
-        else t[comicPagesKey] = data.current
-        return { ...t }
-      })
-    }
-  }, [comicPagesKey, data, setComicReadPageHistory, onlyInitData])
-
-  return res
+  }, [onlyInitData, loadMorePage$, loadBatch])
+  useEffect(
+    () => () => {
+      scope.current = ''
+    },
+    [comicPagesKey]
+  )
+  const retry = useCallback(() => {
+    const pages = [...failures.current]
+    failures.current.clear()
+    setLoadError('')
+    pages.forEach((page) => {
+      void loadBatch(page)
+    })
+  }, [loadBatch])
+  return { ...res, loadError, retry }
 }

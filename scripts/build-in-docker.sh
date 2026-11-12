@@ -1,11 +1,9 @@
 #!/bin/sh
-if [[ ! -d node_modules ]]; then
-  echo 'install dependencies'
-  yarn install
-  node scripts/buildTime.js
-  yarn build
-  rm -rf node_modules
-  yarn install --production
-else
-  echo 'node_modules exist'
+set -eu
+# Dependencies are installed in their own Docker stage. Always rebuild the application.
+if [ ! -x node_modules/.bin/next ]; then
+  echo 'Build dependencies are missing; use the Dockerfile builder stage.' >&2
+  exit 1
 fi
+node scripts/buildTime.js
+yarn build

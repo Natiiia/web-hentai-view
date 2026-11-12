@@ -1,3 +1,4 @@
+const { upstreamFilterParams } = require('../filters/filterResults')
 const axios = require('../axios')
 const { favoritesURL, favoritesApiURL } = require('../config/api')
 const JSDOM = require('jsdom').JSDOM
@@ -5,52 +6,41 @@ const { parseGalleryList } = require('../gallery/galleryParser')
 const { parseFavoritesSettingInfo } = require('./favoritesPaeser')
 const qs = require('qs')
 const { GalleryMode } = require('../constant')
-async function getFavorites({ page, favcat }, cookies) {
-  let next = null
-  if (page > 0) {
-    console.log(global.myGlobalCache)
-    const parsed = new URL(global.myGlobalCache[GalleryMode.Favorites])
-    next = parsed.searchParams.get('next')
-  }
-  let res = await axios.get(`${favoritesURL}`, {
-    params: { next, favcat },
-    headers: { Cookie: cookies },
+// Keep compact HTML for the parser while using inline_set for favorite-time order.
+// This is request-local; the user's stored cookies/settings are not rewritten.
+function compactFavoritesCookie(cookies) {
+  const parts = String(cookies || '').split(';').map(part => part.trim()).filter(Boolean)
+  const index = parts.findIndex(part => part.startsWith('uconfig='))
+  let config = index >= 0 ? parts[index].slice('uconfig='.length) : ''
+  try { config = decodeURIComponent(config) } catch (_) {}
+  config = config.split(':').filter(value => value && !value.startsWith('dm_') && !value.startsWith('fs_')).concat(['dm_l', 'fs_f']).join(':')
+  const value = 'uconfig=' + encodeURIComponent(config)
+  if (index >= 0) parts[index] = value
+  else parts.push(value)
+  return parts.join('; ')
+}
+async function getFavorites({ next, favcat, filters }, cookies, request = {}) {
+  const res = await axios.get(favoritesURL, {
+    params: {
+      next,
+      favcat,
+      inline_set: 'fs_f',
+      ...upstreamFilterParams(filters),
+    },
+    timeout: 12000,
+    headers: { Cookie: compactFavoritesCookie(cookies) },
+    ...request,
   })
-
-  let document = new JSDOM(res.data).window.document
-
-  const mode = document.querySelector('[selected="selected"]').textContent
-
-  if (mode !== 'Compact') {
-    res = await axios.get(`${favoritesURL}`, {
-      // params: { page, favcat, inline_set: 'dm_l' },
-      params: { next, favcat },
-      headers: { Cookie: cookies },
-    })
-    document = new JSDOM(res.data).window.document
-  }
-
-  if (document.body.innerHTML.includes('No hits found')) {
-    return { list: [], total: 0 }
-  }
-
-  const scripts = Array.from(document.querySelectorAll('script'))
-  let nexturl = null
-
-  for (const script of scripts) {
-    const text = script.textContent
-    const match = text.match(/var\s+nexturl\s*=\s*"([^"]+)"/)
-    if (match) {
-      nexturl = match[1]
-      break
+  const dom = new JSDOM(res.data)
+  const document = dom.window.document
+  try {
+    if (document.body.innerHTML.includes('No hits found')) {
+      return { list: [], total: 0, next: null, nexturl: null }
     }
+    return parseGalleryList(document, GalleryMode.Favorites)
+  } finally {
+    dom.window.close()
   }
-
-  global.myGlobalCache[GalleryMode.Favorites] = nexturl
-
-  console.log('nexturl:', nexturl)
-
-  return parseGalleryList(document, GalleryMode.Favorites)
 }
 
 async function getFavoritesInfo(cookies) {

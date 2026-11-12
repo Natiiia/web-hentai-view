@@ -1,116 +1,59 @@
-import SafeArea from '@/components/SafeArea'
-import SlideUpDialog from '@/components/SlideUpDialog'
 import { EVENT_JUMP_PAGE, EVENT_TOGGLE_CONTROLS } from '@/constant'
 import useEventManager from '@/hooks/useEventListenerEnhance'
-import { AppBar, IconButton, Slider, Toolbar, Typography } from '@mui/material'
-import { Theme } from '@mui/material/styles'
-import createStyles from '@mui/styles/createStyles'
-import makeStyles from '@mui/styles/makeStyles'
-import ArrowBackIcon from '@mui/icons-material/ArrowBack'
-import SettingsIcon from '@mui/icons-material/Settings'
-import { useDebounceFn } from 'ahooks'
+import { Box, IconButton, Slider, Typography } from '@mui/material'
+import { Back } from '@/components/StrokeIcons'
+import { bubbleButton, glassSurface, BUBBLE_RADIUS } from '@/components/mobileGlass'
 import { useRouter } from 'next/router'
 import React, { useEffect, useState } from 'react'
-import ComicSettings from './ComicSettings'
-const useStyles = makeStyles((theme: Theme) =>
-  createStyles({
-    title: { flex: 1 },
-    head: {
-      top: 0,
-    },
-    footer: {
-      zIndex: theme.zIndex.appBar,
-      bottom: 0,
-      position: 'fixed',
-      left: 0,
-      right: 0,
-      backgroundColor: theme.palette.background.paper,
-      padding: theme.spacing(1, 2),
-    },
-  })
-)
-const ComicControls: React.FC<{ total: number; current: number }> = ({
-  total,
-  current,
-}) => {
+import { useComicConfigState } from './ComicConfig'
+
+export default function ComicControls({ total, current }: { total: number; current: number }) {
   const router = useRouter()
-  const classes = useStyles()
   const [currentPage, setCurrentPage] = useState(current)
   const [open, setOpen] = useState(false)
-  const [openConfig, setOpenConfig] = useState(false)
-  const jumpPage$ = useEventManager(EVENT_JUMP_PAGE)
-  const toggleContorls$ = useEventManager(EVENT_TOGGLE_CONTROLS)
-  useEffect(() => {
-    setCurrentPage(current)
-  }, [current])
-
-  const fn = () => {
-    const gid = router.query.gid as string
-    const token = router.query.token as string
-
-    router.replace(
-      `/[gid]/[token]/read?current=${currentPage}`,
-      `/${gid}/${token}/read?current=${currentPage}`,
-      { scroll: false }
-    )
-
-    jumpPage$.emit(currentPage)
+  const [config, setConfig] = useComicConfigState()
+  const jump = useEventManager(EVENT_JUMP_PAGE)
+  const toggle = useEventManager(EVENT_TOGGLE_CONTROLS)
+  useEffect(() => { setCurrentPage(current) }, [current])
+  useEffect(() => toggle.subscribe(() => setOpen(value => !value)), [toggle])
+  const commit = (_event: unknown, value: number | number[]) => {
+    const page = Number(value)
+    jump.emit(page)
+    void router.replace({
+      pathname: router.pathname,
+      query: { ...router.query, current: page },
+    }, undefined, { shallow: true, scroll: false })
   }
-  const { run } = useDebounceFn(fn, { wait: 500 })
-
-  useEffect(() => {
-    return toggleContorls$.subscribe(() => setOpen((t) => !t))
-  }, [toggleContorls$])
-
   if (!open) return null
-
-  return (
-    <>
-      {/* head */}
-
-      <AppBar position="fixed">
-        <Toolbar>
-          <IconButton edge="start" onClick={() => router.back()} size="large">
-            <ArrowBackIcon />
-          </IconButton>
-
-          <div className={classes.title}></div>
-
-          <IconButton
-            edge="end"
-            onClick={() => setOpenConfig(true)}
-            size="large"
-          >
-            <SettingsIcon />
-          </IconButton>
-        </Toolbar>
-      </AppBar>
-
-      {/* footer */}
-
-      <footer className={classes.footer}>
-        <SafeArea>
-          <Slider
-            max={total - 1}
-            value={currentPage}
-            valueLabelDisplay="auto"
-            valueLabelFormat={(v) => v + 1}
-            onChange={(_, v) => {
-              setCurrentPage(v as number)
-              run()
-            }}
-          />
-          <Typography align="center">
-            {currentPage + 1}/{total}
-          </Typography>
-        </SafeArea>
-      </footer>
-
-      <SlideUpDialog open={openConfig} onClose={() => setOpenConfig(false)}>
-        <ComicSettings onChange={fn} />
-      </SlideUpDialog>
-    </>
-  )
+  return <>
+    <IconButton aria-label="返回" onClick={() => router.back()} sx={theme => ({
+      ...bubbleButton(theme), position: 'fixed', zIndex: 2,
+      top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
+      left: 'max(12px, env(safe-area-inset-left, 0px))',
+    })}><Back /></IconButton>
+    <IconButton aria-label="自适应图片" aria-pressed={config.imgFit}
+      onClick={() => setConfig(previous => ({ ...previous, imgFit: !previous.imgFit }))}
+      sx={theme => ({
+        ...bubbleButton(theme), position: 'fixed', zIndex: 2,
+        top: 'calc(env(safe-area-inset-top, 0px) + 10px)',
+        right: 'max(12px, env(safe-area-inset-right, 0px))',
+        fontSize: 17, fontWeight: 500,
+        color: config.imgFit ? theme.palette.primary.main : theme.palette.text.secondary,
+        ...(config.imgFit ? { backgroundColor: theme.palette.action.selected, borderColor: theme.palette.text.secondary } : {}),
+      })}>A</IconButton>
+    <Box component="footer" sx={theme => ({
+      ...glassSurface(theme), position: 'fixed', zIndex: 2,
+      bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+      left: 'max(12px, env(safe-area-inset-left, 0px))',
+      right: 'max(12px, env(safe-area-inset-right, 0px))',
+      borderRadius: BUBBLE_RADIUS, padding: '8px 20px',
+    })}>
+      <Slider min={0} max={Math.max(1, total - 1)} disabled={total <= 1}
+        value={currentPage} valueLabelDisplay="auto" valueLabelFormat={value => value + 1}
+        aria-label="阅读页码"
+        onChange={(_, value) => setCurrentPage(Number(value))}
+        onChangeCommitted={commit} />
+      <Typography align="center">{currentPage + 1}/{total}</Typography>
+    </Box>
+  </>
 }
-
-export default ComicControls

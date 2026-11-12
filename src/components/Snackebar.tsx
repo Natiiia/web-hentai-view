@@ -1,8 +1,8 @@
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import CloseIcon from '@mui/icons-material/Close'
-import ErrorIcon from '@mui/icons-material/Error'
-import InfoIcon from '@mui/icons-material/Info'
-import WarningIcon from '@mui/icons-material/Warning'
+import { CheckCircle as CheckCircleIcon } from '@/components/StrokeIcons'
+import { Close as CloseIcon } from '@/components/StrokeIcons'
+import { Error as ErrorIcon } from '@/components/StrokeIcons'
+import { Info as InfoIcon } from '@/components/StrokeIcons'
+import { Warning as WarningIcon } from '@/components/StrokeIcons'
 import { amber, green } from '@mui/material/colors'
 import IconButton from '@mui/material/IconButton'
 import Snackbar from '@mui/material/Snackbar'
@@ -21,20 +21,20 @@ const variantIcon = {
 
 const useStyles1 = makeStyles((theme: Theme) => ({
   success: {
-    backgroundColor: green[600],
-    color: '#fff',
+    backgroundColor: theme.monochrome ? theme.palette.background.paper : green[600],
+    color: theme.monochrome ? theme.palette.text.primary : '#fff',
   },
   error: {
-    backgroundColor: theme.palette.error.dark,
-    color: '#fff',
+    backgroundColor: theme.monochrome ? theme.palette.background.paper : theme.palette.error.dark,
+    color: theme.monochrome ? theme.palette.text.primary : '#fff',
   },
   info: {
-    backgroundColor: theme.palette.primary.main,
-    color: '#fff',
+    backgroundColor: theme.monochrome ? theme.palette.background.paper : theme.palette.primary.main,
+    color: theme.monochrome ? theme.palette.text.primary : '#fff',
   },
   warning: {
-    backgroundColor: amber[700],
-    color: '#fff',
+    backgroundColor: theme.monochrome ? theme.palette.background.paper : amber[700],
+    color: theme.monochrome ? theme.palette.text.primary : '#fff',
   },
   icon: {
     fontSize: 20,

@@ -14,9 +14,10 @@ function useSelection<T extends HTMLElement = HTMLDivElement>() {
   }, [ref])
 
   useEffect(() => {
-    if (ref.current) {
-      ref.current.addEventListener('click', handler)
-    }
+    const element = ref.current
+    if (!element) return
+    element.addEventListener('click', handler)
+    return () => element.removeEventListener('click', handler)
   }, [handler, ref])
   return ref as MutableRefObject<T>
 }

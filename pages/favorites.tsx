@@ -1,20 +1,9 @@
 import Layout from '@/components/Layout'
 import GalleryList from '@/components/GalleryList'
 import useFavoritesInfo from '@/hooks/useFavoritesInfo'
-import {
-  AppBar,
-  Grid,
-  IconButton,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  SwipeableDrawer,
-  Toolbar,
-  Typography,
-} from '@mui/material'
-import FolderIcon from '@mui/icons-material/Folder'
-import ListIcon from '@mui/icons-material/List'
+import { IconButton } from '@mui/material'
+import FavoriteCategoryDrawer from '@/components/FavoriteCategoryDrawer'
+import { List as ListIcon } from '@/components/StrokeIcons'
 import { NextPage } from 'next'
 import { useTranslation } from 'next-i18next'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
@@ -22,9 +11,10 @@ import { useRouter } from 'next/router'
 import React, { useState } from 'react'
 const Favorites: NextPage = () => {
   const { data } = useFavoritesInfo()
-  const [open, setOpen] = useState(false)
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null)
+  const [keyboard, setKeyboard] = useState(false)
   const router = useRouter()
-  const favcat = router.query.favcat as string
+  const favcat = typeof router.query.favcat === 'string' ? router.query.favcat : 'all'
   const [t] = useTranslation()
   return (
     <Layout
@@ -34,9 +24,16 @@ const Favorites: NextPage = () => {
       tool={
         <>
           <IconButton
+            aria-label="收藏分类"
+            id="favorite-category-trigger"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(anchorEl)}
             edge="end"
             color="inherit"
-            onClick={() => setOpen(true)}
+            onClick={(event) => {
+              setKeyboard(event.detail === 0)
+              setAnchorEl(event.currentTarget)
+            }}
             size="large"
           >
             <ListIcon />
@@ -46,41 +43,16 @@ const Favorites: NextPage = () => {
     >
       <GalleryList key={favcat} mode="favorites" favcat={favcat} />
       {data && (
-        <SwipeableDrawer
-          anchor="right"
-          open={open}
-          onClose={() => setOpen(false)}
-          onOpen={() => setOpen(true)}
-        >
-          <AppBar position="sticky">
-            <Toolbar>
-              <Typography variant="h6">{t('Favorites')}</Typography>
-            </Toolbar>
-          </AppBar>
-          <List onClick={() => setOpen(false)} style={{ width: 250 }}>
-            {data.map((o) => (
-              <ListItem
-                key={o.index}
-                button
-                onClick={() => router.push('/favorites?favcat=' + o.index)}
-              >
-                <ListItemIcon>
-                  <FolderIcon />
-                </ListItemIcon>
-                <ListItemText>
-                  <Grid container>
-                    <Grid item xs zeroMinWidth>
-                      <Typography noWrap>{o.favName}</Typography>
-                    </Grid>
-                    <Grid>
-                      <Typography>{o.count}</Typography>
-                    </Grid>
-                  </Grid>
-                </ListItemText>
-              </ListItem>
-            ))}
-          </List>
-        </SwipeableDrawer>
+        <FavoriteCategoryDrawer
+          anchorEl={anchorEl}
+          keyboard={keyboard}
+          onClose={() => setAnchorEl(null)}
+          items={data}
+          selectedIndex={favcat}
+          onSelect={(item) =>
+            void router.push('/favorites?favcat=' + item.index)
+          }
+        />
       )}
     </Layout>
   )

@@ -1,26 +1,29 @@
+require('./utils/errorOnlyLogging')
 const express = require('express')
 const bodyParser = require('body-parser')
-// const cors = require('cors')
 require('express-async-errors')
 const cookieParser = require('cookie-parser')
 const app = express()
+const server = express()
+server.use('/ehentaiview', app)
 const listEndpoints = require('express-list-endpoints')
-// const { isNil } = require('lodash')
 
-// parse application/x-www-form-urlencoded
 app.use(bodyParser.urlencoded({ extended: false }))
 
-// parse application/json
+app.use('/api/downloads/uploads', bodyParser.json({ limit: '2mb' }))
 app.use(bodyParser.json())
 
-// parse cookies
 app.use(cookieParser())
+app.use(require('./localAuth').createLocalAuth())
 
 app.use((req, res, next) => {
-  if (req.url.startsWith('/api')) console.log('%s -> %s', req.method, req.url)
-
   // if no login, api will return error
-  if (req.url.startsWith('/api/') && !req.url.startsWith('/api/user')) {
+  if (
+    req.url.startsWith('/api/') &&
+    !req.url.startsWith('/api/user') &&
+    !req.url.startsWith('/api/profiles') &&
+    !req.url.startsWith('/api/reading-history')
+  ) {
     if (req.cookies && !req.cookies.ipb_member_id) {
       return res.json({ error: true, message: 'No login' })
     }
@@ -28,8 +31,38 @@ app.use((req, res, next) => {
   next()
 })
 app.get('/api', async (req, res) => {
-  res.send(`<pre>${JSON.stringify(listEndpoints(app), null, 2)}</pre>`)
+  res.send(
+    `<pre>${JSON.stringify(
+      listEndpoints(app).map((route) => ({
+        ...route,
+        path: '/ehentaiview' + route.path,
+      })),
+      null,
+      2
+    )}</pre>`
+  )
 })
+
+app.use('/api/reading-history', require('./history/historyRouter'))
+app.use('/api/downloads', require('./downloads/router'))
+
+app.use('/api/profiles', require('./profiles/profileRouter'))
+const { requireProfile } = require('./profiles/profileStore')
+app.use(['/api/filters', '/api/list-position'], requireProfile)
+app.use(
+  ['/api/gallery', '/api/watched', '/api/favorites', '/api/popular'],
+  (req, res, next) => {
+    // Only filtered list endpoints use personal state. Images and gallery details
+    // share the upstream account, and native <img> requests cannot send our header.
+    if (req.path === '/' || req.path === '')
+      return requireProfile(req, res, next)
+    next()
+  }
+)
+
+app.use('/api/list-position', require('./positions/positionRouter'))
+
+app.use('/api/filters', require('./filters/filterRouter'))
 
 app.use('/api/gallery', require('./gallery/galleryRouter'))
 app.use('/api/popular', require('./popular/popularRouter'))
@@ -46,10 +79,9 @@ app.use((err, req, res, next) => {
 })
 
 const PORT = process.env.PORT || 8080
-app.listen(PORT, () => {
-  console.log(
-    `app listening on http://localhost:${PORT}, env: ${process.env.NODE_ENV}`
-  )
+server.listen(PORT, () => {
+  require('./downloads/jobs').start()
+  require('./downloads/uploads').start()
 })
 
-module.exports = app
+module.exports = server
