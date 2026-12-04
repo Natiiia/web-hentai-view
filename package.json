@@ -26,7 +26,10 @@
     "analyze": "cross-env ANALYZE=true next build",
     "type:check": "tsc --noEmit",
     "start": "NODE_ENV=production node server/src/server.js",
-    "prepare": "husky install"
+    "prepare": "husky install",
+    "prebuild": "node scripts/patch-translation-key.js",
+    "predev:app": "node scripts/patch-translation-key.js",
+    "preanalyze": "node scripts/patch-translation-key.js"
   },
   "lint-staged": {
     "{pages,public,server,src,script}/**/*.{js,jsx,ts,tsx}": [
@@ -37,7 +40,6 @@
     "@types/lodash": "^4.14.170",
     "@types/lodash-es": "^4.17.5",
     "@types/node": "^15.6.1",
-    "@types/nprogress": "^0.2.0",
     "@types/qs": "^6.9.6",
     "@types/react": "^17.0.8",
     "@types/react-dom": "^17.0.5",
@@ -74,7 +76,6 @@
     "lodash-es": "^4.17.21",
     "next": "^12.0.10",
     "next-i18next": "^10.2.0",
-    "nprogress": "^0.2.0",
     "qs": "^6.10.1",
     "react": "^17.0.2",
     "react-dom": "^17.0.2",

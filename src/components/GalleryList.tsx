@@ -124,7 +124,6 @@ const GalleryList: React.FC<GalleryListProps> = (props) => {
       )}
       <ReturnTopBubble
         visible={
-          !split &&
           ((props.mode === 'favorites' && ready) ||
             (restored && (start > 0 || resumed)) ||
             (ready && !restoreAllowed) ||

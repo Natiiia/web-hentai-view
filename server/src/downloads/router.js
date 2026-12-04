@@ -147,6 +147,13 @@ router.delete('/:gid/:token', async (req, res) => {
     res.status(500).json({ error: true, message: error.message || '删除失败' })
   }
 })
+router.post('/:gid/:token/pages/:number/retry', async (req, res) => {
+  try {
+    res.json(await jobs.retryLocalPage(req.cookies.ipb_member_id, req.params.gid, req.params.token, Number(req.params.number)))
+  } catch (error) {
+    res.status(error.status || 400).json({ error: true, message: error.message || '单页下载失败' })
+  }
+})
 router.post('/:gid/:token/control', async (req, res) => {
   try {
     res.json({

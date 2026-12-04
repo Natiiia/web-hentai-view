@@ -118,6 +118,10 @@ function initialize() {
   return initialized
 }
 const keyFor = (account, gid, token) => `${account}:${gid}/${token}`
+function readable(job) {
+  return !!job && !job.deleting && (job.state === 'done' ||
+    (job.state === 'error' && job.total > 0 && job.completed + job.failed === job.total))
+}
 function publicJob(job) {
   if (!job) return null
   const {
@@ -156,6 +160,7 @@ function publicJob(job) {
     createdAt,
     updatedAt,
     progress: total ? Math.min(100, (completed * 100) / total) : null,
+    canRead: readable(job),
     canRetry: state === 'error' && job.source !== 'upload',
     canStart:
       ['paused', 'error'].includes(state) &&
@@ -436,7 +441,15 @@ async function fetchPage(job, manifest, page) {
   const cookie = cookieFor(job)
   if (job.deleting || job.paused)
     throw new Error(job.paused ? 'Download paused' : 'Download deleted')
-  const resolved = await loadImg(page.url, cookie)
+  const imagePage = new URL(page.url)
+  if (page.reloadToken) imagePage.searchParams.set('nl', page.reloadToken)
+  let resolved
+  try {
+    resolved = await loadImg(imagePage.href, cookie, {}, false)
+  } catch (error) {
+    error.message = `获取图片页面失败：${error.message || '网络错误'}`
+    throw error
+  }
   if (job.deleting || job.paused)
     throw new Error(job.paused ? 'Download paused' : 'Download deleted')
   if (/\/g\/509\.(gif|png)/i.test(resolved.url))
@@ -540,6 +553,18 @@ async function fetchPage(job, manifest, page) {
     await fsp.rename(part, target)
     page.state = 'done'
     delete page.error
+    delete page.reloadToken
+  } catch (error) {
+    const status = error.response?.status
+    const networkFailure = ['ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'EPIPE', 'ENOTFOUND', 'EAI_AGAIN', 'ERR_STREAM_PREMATURE_CLOSE'].includes(error.code) ||
+      /TLS|socket|timeout|timed out|图片下载超时/i.test(error.message || '') || status === 404 || status >= 500
+    if (!job.deleting && !job.paused && networkFailure && ![403, 429, 509].includes(status)) {
+      // Use only the site's reload token, on the next scheduled/manual attempt.
+      if (typeof resolved.retryURL === 'string' && resolved.retryURL.length > 0 && resolved.retryURL.length <= 512)
+        page.reloadToken = resolved.retryURL
+      error.message = `连接图片节点失败：${error.message || '网络错误'}`
+    }
+    throw error
   } finally {
     cancellations.delete(job.key)
     clearTimeout(deadline)
@@ -570,6 +595,8 @@ async function discover(job, manifest) {
   await pageStore.patch(job.id, manifest, changed)
 }
 async function runJob(job) {
+  if (active.has(job.key)) return
+  localManifests.delete(job.id)
   active.add(job.key)
   try {
     if (job.paused || job.deleting) return
@@ -589,7 +616,7 @@ async function runJob(job) {
         }
         page.state = 'pending'
       }
-      if (job.retryRequested && page.state === 'failed') page.state = 'pending'
+      if (job.retryRequested && page.state === 'failed') { page.state = 'pending'; page.retryAttempts = 0 }
       if (previousState !== page.state) restored.push(page)
     }
     if (
@@ -615,55 +642,64 @@ async function runJob(job) {
         checkpoint = Date.now()
       }
     }
-    let streak = 0
+    const wait = async (milliseconds) => {
+      const until = Date.now() + milliseconds
+      while (Date.now() < until) {
+        if (job.deleting || job.paused) return false
+        await new Promise(resolve => setTimeout(resolve, Math.min(250, until - Date.now())))
+      }
+      return !job.deleting && !job.paused
+    }
     await count()
-    for (const page of manifest.pages) {
-      if (job.deleting || job.paused) return
-      if (page.state !== 'pending') continue
-      try {
-        while (!page.url && !manifest.discoveryDone) {
-          if (job.deleting || job.paused) return
-          await discover(job, manifest)
-          if (!page.url)
-            await new Promise((resolve) => setTimeout(resolve, 1500))
-        }
-        if (!page.url) throw new Error('无法获取此页阅读地址')
-        if (job.deleting || job.paused) return
-        await fetchPage(job, manifest, page)
-        completed++
-        streak = 0
-      } catch (error) {
-        if (job.paused && !job.deleting) {
-          await savePage(job, manifest, page)
-          await count()
-          return
-        }
-        if (job.deleting) return
-        page.state = 'failed'
-        failed++
-        streak++
-        page.error =
-          error.response?.status === 429 || error.response?.status === 509
-            ? '图片访问额度或频率受限，请稍后重试'
-            : error.message || '图片下载失败'
-        if (
-          streak >= 3 ||
-          error.rateLimited ||
-          [429, 509, 403].includes(error.response?.status)
-        ) {
-          if (
-            error.rateLimited ||
-            [429, 509, 403].includes(error.response?.status)
-          )
-            cooldownUntil = Date.now() + 300000
-          await savePage(job, manifest, page)
-          await count()
-          throw new Error(page.error)
+    // Finish the first pass before retrying failed pages, one attempt per round.
+    for (let round = 0; round <= 3; round++) {
+      const batch = manifest.pages.filter(page => round === 0
+        ? page.state === 'pending'
+        : page.state === 'failed' && (page.retryAttempts || 0) < 3)
+      if (!batch.length) continue
+      if (round > 0) {
+        await update(job, { message: `第 ${round}/3 轮重试，共 ${batch.length} 页` })
+        if (batch.some(page => !page.url)) {
+          manifest.discoveryDone = false
+          manifest.nextBatch = 0
+          manifest.seen = []
         }
       }
-      await savePage(job, manifest, page)
-      if (page.number === 1 && page.state === 'done') await tryCover(job)
-      await count()
+      for (const page of batch) {
+        if (job.deleting || job.paused) return
+        const delay = Math.max(round > 0 ? [0, 1500, 3000, 6000][round] : 0, cooldownUntil - Date.now())
+        if (delay > 0 && !await wait(delay)) return
+        if (round > 0) {
+          page.retryAttempts = (page.retryAttempts || 0) + 1
+          await savePage(job, manifest, page)
+        }
+        try {
+          while (!page.url && !manifest.discoveryDone) {
+            if (job.deleting || job.paused) return
+            await discover(job, manifest)
+            if (!page.url && !await wait(1500)) return
+          }
+          if (!page.url) throw new Error('无法获取此页阅读地址')
+          if (job.deleting || job.paused) return
+          await fetchPage(job, manifest, page)
+        } catch (error) {
+          if (job.paused && !job.deleting) {
+            await savePage(job, manifest, page)
+            await count()
+            return
+          }
+          if (job.deleting) return
+          page.state = 'failed'
+          const limited = error.rateLimited || [429, 509, 403].includes(error.response?.status)
+          page.error = limited ? '图片访问额度或频率受限，请稍后重试' : error.message || '图片下载失败'
+          if (limited) cooldownUntil = Date.now() + 300000
+        }
+        await savePage(job, manifest, page)
+        completed = manifest.pages.filter(item => item.state === 'done').length
+        failed = manifest.pages.filter(item => item.state === 'failed').length
+        if (page.number === 1 && page.state === 'done') await tryCover(job)
+        await count()
+      }
     }
     await count()
     if (job.completed === job.total) await pageStore.compact(job.id)
@@ -814,12 +850,12 @@ async function enqueue(account, gid, token, input) {
   }
   return publicJob(job)
 }
-// Completed manifests are immutable. Keep a bounded cache for local reading.
+// Invalidate cached reading manifests whenever downloads or page repairs change them.
 const localManifests = new Map()
 async function localBook(account, gid, token) {
   await initialize()
   const job = jobs.get(keyFor(account, gid, token))
-  if (!job || job.deleting || job.state !== 'done') return null
+  if (!readable(job)) return null
   let manifest = localManifests.get(job.id)
   if (!manifest) {
     manifest = pageStore.load(job.id)
@@ -843,6 +879,65 @@ async function localBook(account, gid, token) {
       localManifests.delete(localManifests.keys().next().value)
   }
   return { job, manifest }
+}
+async function retryLocalPage(account, gid, token, number) {
+  await initialize()
+  if (!Number.isSafeInteger(number) || number < 1) throw new Error('无效页码')
+  const job = jobs.get(keyFor(account, gid, token))
+  if (!readable(job) || job.source === 'upload') throw new Error('此作品不支持单页补下载')
+  if (active.has(job.key) || coverOperations.has(job.key))
+    throw Object.assign(new Error('此书正在处理，请稍后重试'), { status: 409 })
+  if (Date.now() < cooldownUntil)
+    throw Object.assign(new Error('图片访问频率受限，请稍后重试'), { status: 429 })
+  active.add(job.key)
+  let manifest, page
+  try {
+    manifest = pageStore.load(job.id)
+    page = manifest?.pages[number - 1]
+    if (!page || page.number !== number) throw new Error('页记录不存在')
+    if (await savedPage(job, page)) {
+      page.state = 'done'
+      delete page.error
+    } else {
+      if (!page.url) {
+        manifest.discoveryDone = false
+        manifest.nextBatch = 0
+        manifest.seen = []
+        while (!page.url && !manifest.discoveryDone) {
+          if (job.paused || job.deleting) throw new Error('下载已停止')
+          await discover(job, manifest)
+        }
+      }
+      if (!page.url) throw new Error('无法获取此页阅读地址')
+      await fetchPage(job, manifest, page)
+    }
+    await savePage(job, manifest, page)
+    const completed = manifest.pages.filter(item => item.state === 'done').length
+    const failed = manifest.pages.filter(item => item.state === 'failed').length
+    if (!job.deleting && !job.paused) {
+      await update(job, { completed, failed, state: completed === job.total ? 'done' : 'error',
+        message: completed === job.total ? '全部图片已保存' : `${failed} 页失败，可点击重试失败页` })
+      if (number === 1) { coverRetry.delete(job.id); await tryCover(job) }
+      if (completed === job.total) await pageStore.compact(job.id)
+    }
+    return { success: true, job: publicJob(job) }
+  } catch (error) {
+    if (page && !job.deleting && !job.paused) {
+      page.state = 'failed'
+      page.error = error.message || '图片下载失败'
+      if (error.rateLimited || [403, 429, 509].includes(error.response?.status)) cooldownUntil = Date.now() + 300000
+      await savePage(job, manifest, page)
+      await update(job, {
+        completed: manifest.pages.filter(item => item.state === 'done').length,
+        failed: manifest.pages.filter(item => item.state === 'failed').length,
+        state: 'error', message: page.error,
+      })
+    }
+    throw error
+  } finally {
+    localManifests.delete(job.id)
+    active.delete(job.key)
+  }
 }
 async function localPages(account, gid, token, batch) {
   if (!Number.isSafeInteger(batch) || batch < 0) throw new Error('无效页码')
@@ -1054,7 +1149,7 @@ async function syncLibrary(account) {
     const known = new Set([...jobs.values()].map((job) => job.folder))
     for (const value of Object.values(storage.collection('book-folders')))
       known.add(value.folder)
-    const result = { imported: 0, skipped: 0, errors: [] }
+    const result = { imported: 0, skipped: 0, coversGenerated: 0, errors: [] }
     const directory = await fsp.opendir(root)
     for await (const entry of directory) {
       if (
@@ -1109,12 +1204,24 @@ async function syncLibrary(account) {
           result.errors.push({ folder: entry.name, message: error.message })
       }
     }
+    // Use existing records in batches; no directory scan or full-list API response.
+    let checked = 0
+    for (const job of jobs.values()) {
+      if (++checked % 100 === 0) await new Promise(resolve => setImmediate(resolve))
+      if (String(job.account) !== String(account) || job.deleting || job.state !== 'done' || job.coverSource === 'page1-v1') continue
+      coverRetry.delete(job.id)
+      await tryCover(job)
+      if (job.deleting) continue
+      if (job.coverSource === 'page1-v1') result.coversGenerated++
+      else if (result.errors.length < 20) result.errors.push({ folder: job.folder, message: '封面未能生成，请稍后同步重试' })
+    }
     return result
   } finally {
     syncing = false
   }
 }
 module.exports = {
+  retryLocalPage,
   syncLibrary,
   controlJob,
   importBook,

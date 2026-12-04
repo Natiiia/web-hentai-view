@@ -57,19 +57,6 @@ function deleteProfile(id) {
     })
   })
 }
-const THEME_MODES = new Set(['auto', 'light', 'dark', 'mono-light', 'mono-dark'])
-function setThemeMode(id, themeMode) {
-  return change(async () => {
-    if (!THEME_MODES.has(themeMode))
-      throw Object.assign(new Error('无效的主题模式'), { status: 400 })
-    const profile = data.profiles.find((item) => item.id === id)
-    if (!profile)
-      throw Object.assign(new Error('使用者不存在'), { status: 404 })
-    const updated = { ...profile, themeMode }
-    await persist({ ...data, profiles: data.profiles.map((item) => item.id === id ? updated : item) })
-    return updated
-  })
-}
 async function requireProfile(req, res, next) {
   const id = req.get('X-Viewer-Profile')
   const profile = (await listProfiles()).find((item) => item.id === id)
@@ -80,4 +67,4 @@ async function requireProfile(req, res, next) {
   req.viewerProfile = profile
   next()
 }
-module.exports = { listProfiles, addProfile, deleteProfile, requireProfile, setThemeMode }
+module.exports = { listProfiles, addProfile, deleteProfile, requireProfile }

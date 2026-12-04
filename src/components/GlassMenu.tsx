@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import { usePageActive } from '@/context/PageActivity'
 import React, { useMemo, useRef, useState } from 'react'
 import { Fade, Menu, useMediaQuery } from '@mui/material'
@@ -55,7 +56,8 @@ export default function GlassMenu({
   React.useEffect(() => {
     if (anchorEl) setKeyboard(false)
   }, [anchorEl])
-  const instant = keyboard || keyboardExit
+  const ink = useEInk()
+  const instant = ink || keyboard || keyboardExit
   const enter = instant
     ? 0
     : reducedMotion

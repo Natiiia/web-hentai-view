@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import { useRouter } from 'next/router'
 import Loading from '@/components/Loading'
 import { EVENT_JUMP_PAGE, EVENT_TOGGLE_CONTROLS } from '@/constant'
@@ -43,14 +44,21 @@ const useStyles = makeStyles((theme: Theme) =>
     imgFitContainer: {
       display: 'flex',
       alignItems: 'center',
+      justifyContent: 'center',
+      boxSizing: 'border-box',
+      '& [role="comic-item"]': { height: '100%', minHeight: 0, justifyContent: 'center' },
       height: '100vh',
       '@supports (height: 100dvh)': { height: '100dvh' },
+      paddingTop: 'calc(env(safe-area-inset-top, 0px) + 66px)',
+      paddingBottom: 'env(safe-area-inset-bottom, 0px)',
       '& img': {
-        width: 'auto',
+        width: '100%',
+        height: '100%',
+        objectFit: 'contain',
+        objectPosition: 'center top',
         maxWidth: '100%',
         minHeight: 'unset !important',
-        maxHeight: '100vh',
-        '@supports (height: 100dvh)': { maxHeight: '100dvh' },
+        maxHeight: '100%',
         display: 'block',
         margin: '0 auto',
       },
@@ -86,15 +94,18 @@ const ReaderViewport = React.memo(
     total,
     comicPagesKey,
     imgFit,
+    fitTop,
     onController,
     onPageChange,
   }: {
     total: number
     comicPagesKey: string
     imgFit: boolean
+    fitTop: boolean
     onController: (controller: ReaderController) => void
     onPageChange: (controller: ReaderController) => void
   }) => {
+    const ink = useEInk()
     const classes = useStyles()
     const [current, setCurrent] = useState(0)
     const [duration, setDuration] = useState(0)
@@ -140,11 +151,12 @@ const ReaderViewport = React.memo(
                 left: 0,
                 width: '100%',
                 transform: `translateX(${(index - current) * 100}%)`,
-                transition: duration ? `transform ${duration}ms ease` : 'none',
+                transition: !ink && duration ? `transform ${duration}ms ease` : 'none',
                 pointerEvents: index === current ? 'auto' : 'none',
               }}
             >
               <div
+                style={imgFit && fitTop ? { paddingTop: 0 } : undefined}
                 className={
                   imgFit ? classes.imgFitContainer : classes.imgContainer
                 }
@@ -189,7 +201,7 @@ const ComicHorizontalList: React.FC<{
   const scrollRoot = useRef<HTMLDivElement>(null)
   useEffect(() => {
     scrollRoot.current?.scrollTo(0, 0)
-  }, [config.imgFit, data?.current])
+  }, [config.mode, data?.current])
   const pointer = useRef({ x: 0, y: 0, moved: false })
   const dataRef = useRef(data)
   dataRef.current = data
@@ -295,6 +307,7 @@ const ComicHorizontalList: React.FC<{
           total={data.total}
           comicPagesKey={comicPagesKey}
           imgFit={config.imgFit}
+          fitTop={config.mode === 'top'}
           onPageChange={handlePageChange}
           onController={setReaderController}
         />

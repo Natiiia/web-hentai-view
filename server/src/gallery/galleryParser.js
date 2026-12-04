@@ -259,10 +259,8 @@ function parseDetailPageInfo(document, html) {
  * @param {Document} document
  */
 function parseBigImg(document) {
-  const retryURL = document
-    .getElementById('loadfail')
-    .getAttribute('onclick')
-    .match(/'(.*)'/)[1]
+  const reload = document.getElementById('loadfail')?.getAttribute('onclick') || ''
+  const retryURL = reload.match(/['"]([^'"]+)['"]/)?.[1] || ''
   return { url: document.getElementById('img').src, retryURL }
 }
 

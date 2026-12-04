@@ -1,4 +1,4 @@
-import { useThemeState } from '@/theme'
+import { useInitializeDeviceTheme } from '@/theme'
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react'
 import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material'
 import CircularProgress from '@/components/GlassSpinner'
@@ -17,7 +17,7 @@ const Context = createContext<ProfilesContext>({
 export const useViewerProfiles = () => useContext(Context)
 const ViewerProfiles: React.FC = ({ children }) => {
   const router = useRouter()
-  const themeDispatch = useThemeState()
+  const initializeTheme = useInitializeDeviceTheme()
   const [profiles, setProfiles] = useState<ViewerProfile[]>([])
   const [current, setCurrent] = useState<ViewerProfile>()
   const [loading, setLoading] = useState(true)
@@ -35,7 +35,7 @@ const ViewerProfiles: React.FC = ({ children }) => {
     }
     setNeedsSelection(false)
     setCurrent(profile)
-    themeDispatch({ type: "CHANGE", payload: { paletteType: profile.themeMode || "mono-light" } })
+    initializeTheme(profile.themeMode)
   }
   const loadProfiles = async () => {
     setLoading(true)
@@ -52,7 +52,6 @@ const ViewerProfiles: React.FC = ({ children }) => {
       else {
         setNeedsSelection(true)
         setCurrent(undefined)
-        themeDispatch({ type: "CHANGE", payload: { paletteType: "mono-light" } })
       }
       setError('')
     } catch (_) {

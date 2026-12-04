@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Button, ButtonBase, Collapse, IconButton, MenuItem, Typography, useMediaQuery } from '@mui/material'
 import Dialog from '@/components/GlassDialog'
@@ -75,7 +76,7 @@ function CommentRow({ item, compact = false, index }: { item: commentListItemPro
       </Box>
       {!compact && <IconButton id={`comment-more-${index}`} aria-label="评论操作" onClick={event => setAnchor(event.currentTarget)} aria-haspopup="menu" aria-expanded={Boolean(anchor)} sx={{ color: 'text.disabled', mt: -.5 }}><MoreHorizRounded sx={{ fontSize: 20 }} /></IconButton>}
     </Box>
-    {!compact && parts.url && <Box sx={theme => ({ backgroundColor: theme.palette.mode === 'dark' ? '#242424' : '#E5E5E5', border: '1px solid', borderColor: 'divider', borderRadius: '16px', p: 1.5, mb: 1.5 })}>
+    {!compact && parts.url && <Box sx={theme => ({ backgroundColor: theme.eInk ? '#F0F0F0' : theme.palette.mode === 'dark' ? '#242424' : '#E5E5E5', border: '1px solid', borderColor: 'divider', borderRadius: '16px', p: 1.5, mb: 1.5 })}>
       <Typography sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 13, fontWeight: 500, mb: 1 }}><LinkIcon sx={{ fontSize: 17 }} />原始资源链接</Typography>
       <Box component="a" href={parts.url} target="_blank" rel="noopener noreferrer" onClick={(event: React.MouseEvent<HTMLAnchorElement>) => openLink(event, parts.url!)} sx={{ display: 'block', color: 'text.secondary', fontSize: 13, overflowWrap: 'anywhere', textDecoration: 'underline dotted', textUnderlineOffset: '4px', mb: 1.5 }}>{parts.url} ↗</Box>
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -97,7 +98,9 @@ export default function CommentList({ commentList }: CommentListProps) {
   const [page, setPage] = useState(0)
   const scroll = useRef<HTMLDivElement>(null)
   const mobile = useMediaQuery('(max-width:767px)')
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const ink = useEInk()
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduced = ink || reducedMotion
   const router = useRouter()
   const pane = useDetailPane()
   const open = (pane ? pane.panel : router.query.showPage) === 'comments'

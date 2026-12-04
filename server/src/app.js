@@ -22,6 +22,7 @@ app.use((req, res, next) => {
     req.url.startsWith('/api/') &&
     !req.url.startsWith('/api/user') &&
     !req.url.startsWith('/api/profiles') &&
+    !req.url.startsWith('/api/proxies') &&
     !req.url.startsWith('/api/reading-history')
   ) {
     if (req.cookies && !req.cookies.ipb_member_id) {
@@ -46,6 +47,7 @@ app.get('/api', async (req, res) => {
 app.use('/api/reading-history', require('./history/historyRouter'))
 app.use('/api/downloads', require('./downloads/router'))
 
+app.use('/api/proxies', require('./proxies/router'))
 app.use('/api/profiles', require('./profiles/profileRouter'))
 const { requireProfile } = require('./profiles/profileStore')
 app.use(['/api/filters', '/api/list-position'], requireProfile)

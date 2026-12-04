@@ -15,6 +15,10 @@ export default function ReaderPageStack({ Component, pageProps }: Pick<AppProps,
   // Detail query changes (comments/info) must not replace the detail instance.
   const key = detail || reading
     ? `${router.pathname}:${router.query.gid}:${router.query.token}`
+    : ['/search', '/result'].includes(router.pathname)
+    ? `${router.locale || ''}:/search`
+    : ['/tags', '/tagresult'].includes(router.pathname)
+    ? `${router.locale || ''}:${router.pathname}`
     : router.asPath
   const pages = useRef<Page[]>([])
   const previousKey = useRef(key)

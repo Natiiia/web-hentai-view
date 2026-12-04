@@ -133,7 +133,7 @@ async function galleryDetailPage({ gid, token, p }, cookies, request = {}) {
     dom.window.close()
   }
 }
-async function loadImg(url, cookies, request = {}) {
+async function loadImg(url, cookies, request = {}, retry = true) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const response = await axios.get(url, {
@@ -149,7 +149,7 @@ async function loadImg(url, cookies, request = {}) {
       }
     } catch (error) {
       if (
-        attempt ||
+        !retry || attempt ||
         error.response ||
         error.__CANCEL__ ||
         request.cancelToken?.reason

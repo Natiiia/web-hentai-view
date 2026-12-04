@@ -1,4 +1,5 @@
 import categories from '../../shared/gallery-categories.json'
+import { useTheme } from '@mui/material/styles'
 import React, { memo } from 'react'
 
 export const GALLERY_CATEGORIES = categories
@@ -28,6 +29,14 @@ const palette = new Map(
   )
 )
 
+export const categoryTones: Record<string, [string, string]> = {
+  Doujinshi: ['#CE817C', '#70423F'], Manga: ['#CB936C', '#704A2E'],
+  'Artist CG': ['#BD9854', '#665025'], 'Game CG': ['#78A588', '#365E42'],
+  Western: ['#E0AD53', '#665025'], 'Non-H': ['#70BCC4', '#2F646A'],
+  'Image Set': ['#7098BF', '#355C82'], Cosplay: ['#A08BB8', '#5F4878'],
+  'Asian Porn': ['#CE817C', '#70423F'], Local: ['#65A5AB', '#32656B'],
+  Misc: ['#999999', '#505050'],
+}
 export const GalleryBadge = memo(
   ({
     label,
@@ -37,12 +46,14 @@ export const GalleryBadge = memo(
     label: string
     background: string
     color: string
-  }) => (
-    <span
+  }) => {
+    const theme = useTheme()
+    const tone = !theme.monochrome ? categoryTones[label] : undefined
+    return <span
       data-ui-tone="badge"
       style={{
-        background,
-        color,
+        background: tone ? tone[0] + '33' : background,
+        color: tone ? tone[1] : color,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -61,7 +72,7 @@ export const GalleryBadge = memo(
     >
       {label}
     </span>
-  )
+  }
 )
 GalleryBadge.displayName = 'GalleryBadge'
 

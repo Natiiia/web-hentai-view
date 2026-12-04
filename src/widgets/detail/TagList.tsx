@@ -74,7 +74,7 @@ const TagList: React.FC<Pick<Detailpage, 'tagList'>> = ({ tagList }) => {
                           maxWidth: '100%',
                           fontSize: 13,
                         }}
-                        sx={theme => ({ backgroundColor: theme.palette.mode === 'dark' ? '#222222' : '#F3F3F3', borderColor: 'divider', borderRadius: '20px', fontWeight: 400 })}
+                        sx={theme => ({ backgroundColor: theme.eInk ? '#FFFFFF' : theme.palette.mode === 'dark' ? '#222222' : '#F3F3F3', borderColor: 'divider', borderRadius: '20px', fontWeight: 400 })}
                         classes={{ label: classes.label }}
                         clickable
                         onClick={() => {

@@ -1,5 +1,5 @@
 const express = require('express')
-const { listProfiles, addProfile, deleteProfile, requireProfile, setThemeMode } = require('./profileStore')
+const { listProfiles, addProfile, deleteProfile } = require('./profileStore')
 const router = express.Router()
 router.use((req, res, next) => {
   res.set('Cache-Control', 'no-store')
@@ -15,15 +15,6 @@ router.post('/', async (req, res) => {
     res.status(error.status || 500).json({
       error: true,
       message: error.status ? error.message : '添加失败，请重试',
-    })
-  }
-})
-router.put('/theme', requireProfile, async (req, res) => {
-  try {
-    res.json({ error: false, profile: await setThemeMode(req.viewerProfile.id, req.body.themeMode) })
-  } catch (error) {
-    res.status(error.status || 500).json({
-      error: true, message: error.status ? error.message : '主题保存失败，请重试',
     })
   }
 })

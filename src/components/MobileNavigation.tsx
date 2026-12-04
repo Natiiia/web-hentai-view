@@ -1,3 +1,6 @@
+import { useSplitBrowse } from '@/context/SplitBrowse'
+import { usePaneViewport } from '@/context/PaneViewport'
+import useEInk from '@/hooks/useEInk'
 import React, { useEffect, useState } from 'react'
 import {
   IconButton,
@@ -80,11 +83,15 @@ export default function MobileNavigation({
 }: {
   onOpenChange?: (open: boolean) => void
 }) {
+  const pane = usePaneViewport()
+  const split = useSplitBrowse()
   const router = useRouter()
   const [t] = useTranslation()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [keyboard, setKeyboard] = useState(false)
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const ink = useEInk()
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reducedMotion = ink || prefersReducedMotion
   const wide = useMediaQuery('(min-width:768px)')
   const selected = items.find(
     (item) =>
@@ -101,7 +108,7 @@ export default function MobileNavigation({
       ? SettingsOutlined
       : MenuRounded)
   const label = selected ? t(selected.title) : t('Menu')
-  const open = !!anchor && !wide
+  const open = !!anchor && (!wide || !!pane)
   useEffect(() => {
     onOpenChange?.(open)
   }, [open, onOpenChange])
@@ -172,10 +179,11 @@ export default function MobileNavigation({
               onClick={(event) => {
                 setKeyboard(event.detail === 0)
                 setAnchor(null)
+                split?.close()
                 if (!active || router.pathname !== item.link)
                   void router.replace(item.link)
                 else
-                  window.scrollTo({
+                  (pane?.current || window).scrollTo({
                     top: 0,
                     behavior:
                       reducedMotion || event.detail === 0 ? 'auto' : 'smooth',

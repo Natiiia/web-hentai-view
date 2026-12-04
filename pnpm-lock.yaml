@@ -9,7 +9,6 @@ specifiers:
   '@types/lodash': ^4.14.170
   '@types/lodash-es': ^4.17.5
   '@types/node': ^15.6.1
-  '@types/nprogress': ^0.2.0
   '@types/qs': ^6.9.6
   '@types/react': ^17.0.8
   '@types/react-dom': ^17.0.5
@@ -40,7 +39,6 @@ specifiers:
   next: ^12.0.10
   next-i18next: ^10.2.0
   nodemon: ^2.0.7
-  nprogress: ^0.2.0
   prettier: ^2.3.0
   qs: ^6.10.1
   react: ^17.0.2
@@ -74,7 +72,6 @@ dependencies:
   lodash-es: 4.17.21
   next: 12.3.4_sfoxds7t5ydpegc3knd667wn6m
   next-i18next: 10.5.0_dwjfwrt6uv2f53xn6wotzcxyoa
-  nprogress: 0.2.0
   qs: 6.11.2
   react: 17.0.2
   react-dom: 17.0.2_react@17.0.2
@@ -85,7 +82,6 @@ devDependencies:
   '@types/lodash': 4.14.195
   '@types/lodash-es': 4.17.7
   '@types/node': 15.14.9
-  '@types/nprogress': 0.2.0
   '@types/qs': 6.9.7
   '@types/react': 17.0.62
   '@types/react-dom': 17.0.20
@@ -816,10 +812,6 @@ packages:
 
   /@types/node/15.14.9:
     resolution: {integrity: sha512-qjd88DrCxupx/kJD5yQgZdcYKZKSIGBVDIBE1/LTGcNm3d2Np/jxojkdePDdfnBHJc5W7vSMpbJ1aB7p/Py69A==}
-
-  /@types/nprogress/0.2.0:
-    resolution: {integrity: sha512-1cYJrqq9GezNFPsWTZpFut/d4CjpZqA0vhqDUPFWYKF1oIyBz5qnoYMzR+0C/T96t3ebLAC1SSnwrVOm5/j74A==}
-    dev: true
 
   /@types/parse-json/4.0.0:
     resolution: {integrity: sha512-//oorEZjL6sbPcKUaCdIGlIUeH26mgzimjBB77G6XRgnDl/L5wOnpyBGRe/Mmf5CVW3PwEBE1NjiMZ/ssFh4wA==}
@@ -3303,10 +3295,6 @@ packages:
     dependencies:
       path-key: 3.1.1
     dev: true
-
-  /nprogress/0.2.0:
-    resolution: {integrity: sha512-I19aIingLgR1fmhftnbWWO3dXc0hSxqHQHQb3H8m+K3TnEn/iSeTZZOyvKXWqQESMwuUVnatlCnZdLBZZt2VSA==}
-    dev: false
 
   /nwsapi/2.2.6:
     resolution: {integrity: sha512-vSZ4miHQ4FojLjmz2+ux4B0/XA16jfwt/LBzIUftDpRd8tujHFkXjMyLwjS08fIZCzesj2z7gJukOKJwqebJAQ==}

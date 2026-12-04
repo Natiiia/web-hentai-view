@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import BubbleReveal from './BubbleReveal'
 import { bubbleMotion } from './mobileGlass'
 import { glassDialogSurface, BUBBLE_RADIUS } from './mobileGlass'
@@ -27,14 +28,8 @@ import {
   GalleryFilters,
   useGalleryFilters,
 } from '@/context/GalleryFilters'
-import { GALLERY_CATEGORIES } from './GalleryCategoryBadge'
+import { GALLERY_CATEGORIES, categoryTones } from './GalleryCategoryBadge'
 
-// Keep category hues recognizable without the former saturated solid fills.
-const filterCategoryColor = (hex: string) => {
-  const rgb = hex.replace('#', '').match(/.{2}/g)!.map(value => parseInt(value, 16))
-  const gray = rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722
-  return `rgb(${rgb.map(channel => Math.round((gray * .65 + channel * .35) * .45 + 236 * .55)).join(',')})`
-}
 const useStyles = makeStyles((theme: Theme) =>
   createStyles({
     paper: {
@@ -123,6 +118,7 @@ const GalleryFilterButton = () => {
     save,
     accept,
   } = useGalleryFilters()
+  const ink = useEInk()
   const [t] = useTranslation()
   const classes = useStyles()
   const [open, setOpen] = useState(false)
@@ -201,7 +197,7 @@ const GalleryFilterButton = () => {
       </IconButton>
       <Drawer
         anchor="bottom"
-        transitionDuration={{ enter: 0, exit: bubbleMotion.exit }}
+        transitionDuration={{ enter: 0, exit: ink ? 0 : bubbleMotion.exit }}
         open={open}
         onClose={() => {
           if (!saving) setOpen(false)
@@ -304,8 +300,8 @@ const GalleryFilterButton = () => {
                     style={
                       selected
                         ? {
-                            background: filterCategoryColor(category.color),
-                            color: '#505050',
+                            background: (categoryTones[category.id]?.[0] || category.color) + '33',
+                            color: categoryTones[category.id]?.[1] || '#505050',
                           }
                         : undefined
                     }

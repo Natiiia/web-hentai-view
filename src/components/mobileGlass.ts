@@ -1,3 +1,4 @@
+import { eInk } from './eInk'
 import { alpha, Theme } from '@mui/material/styles'
 export const BUBBLE_SIZE = 46
 export const BUBBLE_CONTROL_SIZE = 40
@@ -36,16 +37,16 @@ export const glassSurface = (
       '&:not(.Mui-focusVisible)': { outline: 'none !important' },
     },
     color: theme.palette.text.primary,
-    backgroundColor: mono
+    backgroundColor: theme.eInk ? eInk.surface : mono
       ? (dark ? (panel ? 'rgba(32,32,32,0.66)' : 'rgba(255,255,255,0.10)') : (panel ? 'rgba(236,236,236,0.66)' : 'rgba(245,245,245,0.42)'))
       : dark
       ? alpha(panel ? '#202020' : '#ffffff', panel ? 0.66 : 0.1)
       : alpha('#f7f7f7', panel ? 0.66 : 0.42),
-    backgroundImage: mono ? 'none' : `linear-gradient(160deg, ${alpha('#ffffff', dark ? 0.025 : 0.12)}, transparent 65%)`,
-    backdropFilter: `blur(${blur}px) saturate(150%)`,
-    WebkitBackdropFilter: `blur(${blur}px) saturate(150%)`,
-    border: mono ? `1px solid ${dark ? '#FFFFFF30' : '#BCBCBC80'}` : `1px solid ${alpha(dark ? '#ffffff' : '#666666', dark ? 0.18 : 0.14)}`,
-    boxShadow: mono ? 'none' : `0 2px 6px ${alpha('#000000', dark ? 0.12 : 0.025)}, 0 8px 24px ${alpha('#000000', dark ? 0.16 : 0.055)}`,
+    backgroundImage: theme.eInk || mono ? 'none' : `linear-gradient(160deg, ${alpha('#ffffff', dark ? 0.025 : 0.12)}, transparent 65%)`,
+    backdropFilter: theme.eInk ? 'none' : `blur(${blur}px) saturate(150%)`,
+    WebkitBackdropFilter: theme.eInk ? 'none' : `blur(${blur}px) saturate(150%)`,
+    border: theme.eInk ? `1px solid ${eInk.border}` : mono ? `1px solid ${dark ? '#FFFFFF30' : '#BCBCBC80'}` : `1px solid ${alpha(dark ? '#ffffff' : '#666666', dark ? 0.18 : 0.14)}`,
+    boxShadow: theme.eInk || mono ? 'none' : `0 2px 6px ${alpha('#000000', dark ? 0.12 : 0.025)}, 0 8px 24px ${alpha('#000000', dark ? 0.16 : 0.055)}`,
     '@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))':
       {
         backgroundColor: theme.palette.background.paper,
@@ -163,10 +164,10 @@ export const bubbleToolbar = (theme: Theme) => ({
   },
   '& .mobile-control-label': { display: 'none' },
   '& [data-bubble-action="sync"]': {
-    color: theme.monochrome ? theme.palette.text.primary : theme.palette.mode === 'dark' ? '#8fc8eb' : '#63a6d6',
+    color: theme.monochrome ? theme.palette.text.primary : theme.palette.mode === 'dark' ? '#8fc8eb' : '#5189C2',
   },
   '& [data-bubble-action="upload"]': {
-    color: theme.monochrome ? theme.palette.text.primary : theme.palette.mode === 'dark' ? '#efb276' : '#de914e',
+    color: theme.monochrome ? theme.palette.text.primary : theme.palette.mode === 'dark' ? '#efb276' : '#DE7931',
   },
   '& .Mui-disabled': { color: theme.palette.text.disabled },
 })
@@ -225,5 +226,5 @@ export const listSurface = (theme: Theme) => ({
 export const detailSurface = (theme: Theme) => ({
   ...listSurface(theme),
   backgroundImage: 'none',
-  backgroundColor: theme.palette.mode === 'dark' ? '#171717' : '#ECECEC',
+  backgroundColor: theme.eInk ? eInk.surface : theme.palette.mode === 'dark' ? '#1C1C1C' : '#ECECEC',
 })

@@ -14,6 +14,7 @@ export interface ImageDownloadJob {
   progress: number | null
   folder?: string
   message: string
+  canRead: boolean
   canRetry: boolean
   canStart?: boolean
   createdAt: number

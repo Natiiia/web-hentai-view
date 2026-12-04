@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import {
   glassDialogSurface,
   BUBBLE_RADIUS,
@@ -17,6 +18,7 @@ import { IndexListItemPorps } from '@/interface/gallery'
 import { ImageDownloadJob } from '@/interface/download'
 export default function DownloadButton({ info }: { info: IndexListItemPorps }) {
   const key = `/ehentaiview/api/downloads/${info.gid}/${info.token}`
+  const ink = useEInk()
   const [open, setOpen] = useState(false)
   const [polling, setPolling] = useState(false)
   const [sending, setSending] = useState(false)
@@ -104,7 +106,7 @@ export default function DownloadButton({ info }: { info: IndexListItemPorps }) {
       </Tooltip>
       <Dialog
         open={open}
-        transitionDuration={{ enter: 0, exit: bubbleMotion.exit }}
+        transitionDuration={{ enter: 0, exit: ink ? 0 : bubbleMotion.exit }}
         onClose={() => setOpen(false)}
         fullWidth
         maxWidth="xs"

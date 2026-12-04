@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 
 import ProxyImg from './ProxyImg'
 interface LoadMediaProps extends CardMediaProps<'img'> {
+  objectFit?: React.CSSProperties["objectFit"]
   fullWidth?: boolean
   lazy?: boolean
 }
 const LoadMedia: React.FC<LoadMediaProps> = ({
   src,
   fullWidth,
+  objectFit,
   lazy,
   onLoad,
   ...rest
@@ -54,7 +56,7 @@ const LoadMedia: React.FC<LoadMediaProps> = ({
         style={{
           display: 'block',
           width: '100%',
-          objectFit: wide ? 'contain' : undefined,
+          objectFit: objectFit || (wide ? 'contain' : undefined),
           userSelect: 'none',
         }}
         height={rest.height}

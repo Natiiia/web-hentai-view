@@ -1,3 +1,4 @@
+import { useSplitBrowse } from '@/context/SplitBrowse'
 import React, { useEffect, useRef, useState } from 'react'
 import { Box, IconButton, InputBase } from '@mui/material'
 import { Search as SearchRounded } from '@/components/StrokeIcons'
@@ -7,6 +8,7 @@ import useSearchHistory from '@/hooks/useSearchHistory'
 import BubbleReveal from './BubbleReveal'
 import { glassSurface, BUBBLE_SIZE, BUBBLE_RADIUS } from './mobileGlass'
 export default function MobileSearchBubble({ chinese }: { chinese?: boolean }) {
+  const split = useSplitBrowse()
   const router = useRouter()
   const history = useSearchHistory()
   const input = useRef<HTMLInputElement>(null)
@@ -21,7 +23,7 @@ export default function MobileSearchBubble({ chinese }: { chinese?: boolean }) {
   const search = async () => {
     const text = query.trim()
     if (!text) {
-      void router.replace({ pathname: '/search', query: { chinese: (chinese ?? router.query.chinese !== '0') ? '1' : '0' } })
+      void router.replace({ pathname: '/search', query: { chinese: (chinese ?? router.query.chinese !== '0') ? '1' : '0' } }, undefined, { shallow: router.pathname === '/search', scroll: false })
       return
     }
     try {
@@ -30,8 +32,10 @@ export default function MobileSearchBubble({ chinese }: { chinese?: boolean }) {
     const gallery = text.match(
       /^https?:\/\/(?:e-hentai|exhentai)\.org\/g\/(\d+)\/([a-z0-9]+)/i
     )
-    if (gallery)
-      void router.push('/[gid]/[token]', `/${gallery[1]}/${gallery[2]}`)
+    if (gallery) {
+      if (split) split.open({ gid: gallery[1], token: gallery[2], title: text })
+      else void router.push('/[gid]/[token]', `/${gallery[1]}/${gallery[2]}`)
+    }
     else
       void router.replace({
         pathname: '/result',
@@ -39,7 +43,7 @@ export default function MobileSearchBubble({ chinese }: { chinese?: boolean }) {
           f_search: text,
           chinese: chinese ?? router.query.chinese !== '0' ? '1' : '0',
         },
-      })
+      }, undefined, { shallow: router.pathname === '/result', scroll: false })
   }
   return (
     <BubbleReveal>

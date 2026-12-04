@@ -44,9 +44,10 @@ export const useGalleryRowStyles = makeStyles((theme: Theme) =>
       flex: '0 0 62px',
       width: 62,
       height: 86,
-      objectFit: 'cover',
+      objectFit: 'contain',
+      objectPosition: 'center',
       borderRadius: 14,
-      background: theme.palette.action.hover,
+      background: 'var(--ui-cover-surface)',
     },
     body: {
       flex: 1,

@@ -15,12 +15,12 @@ const Tags = () => {
   const id = profileId()
   const [deleteError, setDeleteError] = useState('')
   const [removing, setRemoving] = useState('')
-  const chinese = router.query.chinese !== '0'
+  const [chinese, setChinese] = useState(router.query.chinese !== '0')
   const legacyTag = typeof router.query.tag === 'string' ? router.query.tag.trim() : ''
   useEffect(() => {
     if (router.isReady && legacyTag) void router.replace({ pathname: '/tagresult', query: { ...router.query, tag: legacyTag } })
   }, [router.isReady, legacyTag])
-  const changeChinese = (value: boolean) => void router.replace({ pathname: '/tags', query: { chinese: value ? '1' : '0' } }, undefined, { shallow: true, scroll: false })
+  const changeChinese = setChinese
   const { data, error, mutate } = useSWR<{ tags: string[] }>(
     `/ehentaiview/api/reading-history/tags?viewer=${encodeURIComponent(id)}`,
     async (url) => {
@@ -53,7 +53,6 @@ const Tags = () => {
 
   if (legacyTag) return <Layout title="标签"><Loading /></Layout>
   return <Layout title="标签" showAvatar mobileActions={<ChineseFilterButton compact selected={chinese} onChange={changeChinese} />}>
-    <Box sx={{ p: 1, display: { xs: 'none', md: 'block' } }}><ChineseFilterButton selected={chinese} onChange={changeChinese} /></Box>
     {(deleteError || error) && <Alert severity="warning">{deleteError || '读取服务器标签记录失败'}</Alert>}
         <Box sx={{ px: 1.5, pb: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, minHeight: 48, px: .5, mb: 1 }}>

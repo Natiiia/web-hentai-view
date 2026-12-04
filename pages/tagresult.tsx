@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 import { mutate } from 'swr'
-import { Alert, Box, Button, Typography } from '@mui/material'
+import { Alert, Box, Typography } from '@mui/material'
 import Layout from '@/components/Layout'
 import BubbleReveal from '@/components/BubbleReveal'
 import ChineseFilterButton from '@/components/ChineseFilterButton'
@@ -39,11 +39,6 @@ export default function TagResult() {
       px: '12px', display: 'flex', alignItems: 'center',
     })}><Typography noWrap title={tag} sx={{ minWidth: 0, fontSize: 13, fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis' }}>{tag}</Typography></Box></BubbleReveal>}
     mobileActions={<ChineseFilterButton compact selected={chinese} onChange={changeChinese} />}>
-    <Box sx={{ display: 'none', '@media (min-width:768px)': { display: 'flex' }, alignItems: 'center', gap: 1, p: 1 }}>
-      <Button onClick={() => void router.replace({ pathname: '/tags', query: { chinese: chinese ? '1' : '0' } })}>最近标签</Button>
-      <ChineseFilterButton selected={chinese} onChange={changeChinese} />
-      <Typography sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{tag}</Typography>
-    </Box>
     {saveError && <Alert severity="warning">{saveError}</Alert>}
     {router.isReady && (tag
       ? <GalleryList key={effectiveQuery} mode="index" f_search={effectiveQuery} />

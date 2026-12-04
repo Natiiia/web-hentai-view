@@ -1,3 +1,4 @@
+import SettingsMenu from '@/widgets/setting/SettingsMenu'
 import { listSurface } from './mobileGlass'
 import { BubbleChromeProvider } from '@/context/BubbleChrome'
 import Link from '@/components/Link'
@@ -179,36 +180,8 @@ const Layout: React.FunctionComponent<Props> = ({
     '/favorites',
     '/histories',
   ].includes(router.pathname)
-  if (wide && isBrowse && !fullScreen)
-    return (
-      <>
-        <Head>
-          <title>{title ? title + ' - EhentaiView' : 'EhentaiView'}</title>
-        </Head>
-        <DesktopBrowseLayout
-          title={title}
-          menu={MENU}
-          tool={tool}
-          headerActions={
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {headerNotification}
-              {headerActions}
-            </div>
-          }
-        >
-          {children}
-        </DesktopBrowseLayout>
-      </>
-    )
-  return (
-    <>
-      <Head>
-        <title>{title ? title + ' - EhentaiView' : 'EhentaiView'}</title>
-      </Head>
-      {!wide ? (
-        <>
-          {router.pathname !== '/[gid]/[token]' && (
-            <MobileChrome
+  const chrome = (
+    <MobileChrome
               searchChinese={searchChinese}
               leading={mobileLeading}
               notification={headerNotification}
@@ -253,7 +226,31 @@ const Layout: React.FunctionComponent<Props> = ({
                 </>
               }
             />
-          )}
+  )
+  if (wide && (isBrowse || isSettings) && (!fullScreen || isSettings))
+    return (
+      <>
+        <Head>
+          <title>{title ? title + ' - EhentaiView' : 'EhentaiView'}</title>
+        </Head>
+        <DesktopBrowseLayout chrome={chrome} settings={isSettings} settingsTitle={title} settingsContent={isSettings && router.pathname !== "/settings" ? children : undefined}>
+          <Box sx={isSettings ? (theme) => ({
+            '& .MuiList-root': { ...listSurface(theme), overflow: 'hidden', marginBottom: 2 },
+            '& .MuiListItem-root': { minHeight: 52 },
+            '& .MuiListItemText-primary': { fontWeight: 400 },
+            '& .MuiListItemIcon-root': { color: theme.palette.text.secondary },
+          }) : undefined} style={style}>{isSettings && router.pathname !== "/settings" ? <SettingsMenu /> : children}</Box>
+        </DesktopBrowseLayout>
+      </>
+    )
+  return (
+    <>
+      <Head>
+        <title>{title ? title + ' - EhentaiView' : 'EhentaiView'}</title>
+      </Head>
+      {!wide ? (
+        <>
+          {router.pathname !== '/[gid]/[token]' && chrome}
           {router.pathname === '/[gid]/[token]' && fullScreen && showBack && (
             <BubbleReveal>
               <IconButton

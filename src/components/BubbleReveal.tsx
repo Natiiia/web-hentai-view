@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import React from 'react'
 import { Fade, useMediaQuery } from '@mui/material'
 import { bubbleEase, bubbleMotion } from './mobileGlass'
@@ -13,9 +14,10 @@ export default function BubbleReveal({
   vertical?: boolean
 }) {
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const enter = reduced ? bubbleMotion.reduced : bubbleMotion.enter
-  const exit = reduced ? bubbleMotion.reduced : bubbleMotion.exit
-  const hidden = reduced
+  const ink = useEInk()
+  const enter = ink ? 0 : reduced ? bubbleMotion.reduced : bubbleMotion.enter
+  const exit = ink ? 0 : reduced ? bubbleMotion.reduced : bubbleMotion.exit
+  const hidden = ink || reduced
     ? 'none'
     : vertical
     ? 'translateY(8px)'

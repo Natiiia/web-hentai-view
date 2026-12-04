@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import { usePageActive } from '@/context/PageActivity'
 import React, { forwardRef } from 'react'
 import { Box, Dialog, DialogProps } from '@mui/material'
@@ -8,12 +9,13 @@ import { bubbleMotion } from './mobileGlass'
 const GlassDialog = forwardRef<HTMLDivElement, DialogProps>(
   ({ children, ...props }, ref) => {
     const active = usePageActive()
+    const ink = useEInk()
     return (
     <Dialog
       {...props}
       ref={ref}
       open={props.open && active}
-      transitionDuration={{ enter: 0, exit: bubbleMotion.exit }}
+      transitionDuration={{ enter: 0, exit: ink ? 0 : bubbleMotion.exit }}
     >
       <BubbleReveal vertical visible={props.open}>
         <Box sx={{

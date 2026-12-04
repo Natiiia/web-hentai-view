@@ -13,9 +13,9 @@ export default function GlassSpinner(props: CircularProgressProps) {
       aria-label={props['aria-label'] || '加载中'}
       sx={{
         display: 'inline-flex', width: size, height: size, flexShrink: 0,
-        color: (theme) => theme.monochrome ? (theme.palette.mode === 'dark' ? '#EEEEEE' : '#848484') : color === 'inherit' ? 'inherit' : color + '.main',
+        color: (theme) => theme.eInk ? theme.palette.text.primary : theme.monochrome ? (theme.palette.mode === 'dark' ? '#EEEEEE' : '#848484') : color === 'inherit' ? 'inherit' : color + '.main',
         '@keyframes glass-loading': { '0%, 100%': { opacity: 1 }, '75%': { opacity: 0.18 } },
-        '& line': { animation: 'glass-loading 1s linear infinite' },
+        '& line': { animation: theme => theme.eInk ? 'none' : 'glass-loading 1s linear infinite' },
         '@media (prefers-reduced-motion: reduce)': { '& line': { animation: 'none', opacity: 0.55 } },
         ...sx,
       }}

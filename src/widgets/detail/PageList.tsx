@@ -138,7 +138,7 @@ const PageList: React.FC<PageListProps> = ({ url, initialData, filecount }) => {
             const index = start * columns + offset
             return (
               <Box key={item.url + ':' + index} sx={{ minWidth: 0 }}>
-                <Card sx={{ borderRadius: '16px', bgcolor: theme => theme.palette.mode === 'dark' ? '#242424' : '#E4E4E4', backgroundImage: 'none', backdropFilter: 'none', WebkitBackdropFilter: 'none' }}>
+                <Card sx={{ borderRadius: '16px', bgcolor: theme => theme.eInk ? '#F0F0F0' : theme.palette.mode === 'dark' ? '#242424' : '#E4E4E4', backgroundImage: 'none', backdropFilter: 'none', WebkitBackdropFilter: 'none' }}>
                   <CardActionArea
                     onClick={() =>
                       void router.push(

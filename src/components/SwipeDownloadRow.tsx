@@ -1,3 +1,4 @@
+import useEInk from '@/hooks/useEInk'
 import React, { useEffect, useRef } from 'react'
 import { Box, ButtonBase, Typography, useMediaQuery } from '@mui/material'
 import { Trash2 } from './StrokeIcons'
@@ -7,7 +8,9 @@ export default function SwipeDownloadRow({ id, open, onOpen, onDelete, disabled,
 }) {
   const surface = useRef<HTMLDivElement>(null)
   const gesture = useRef({ x: 0, y: 0, start: 0, offset: 0, axis: '', moved: false, active: false })
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const ink = useEInk()
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const reduced = ink || reducedMotion
   const settle = (value: boolean) => {
     if (!surface.current) return
     surface.current.style.transition = reduced ? 'none' : 'transform 180ms ease-out'
@@ -16,7 +19,7 @@ export default function SwipeDownloadRow({ id, open, onOpen, onDelete, disabled,
   useEffect(() => { if (!gesture.current.active) settle(open) }, [open, reduced])
   return <Box data-download-id={id} sx={{ position: 'relative', overflow: 'hidden', borderBottom: '1px solid', borderColor: 'divider' }}>
     <ButtonBase disabled={disabled || !open} tabIndex={open ? 0 : -1} aria-hidden={!open} aria-label="删除下载" onClick={onDelete}
-      sx={theme => ({ position: 'absolute', inset: '0 0 0 auto', width: WIDTH, display: 'flex', flexDirection: 'column', gap: 1, color: theme.palette.mode === 'dark' ? '#D6D6D6' : '#505050', backgroundColor: theme.palette.mode === 'dark' ? '#363636' : '#D8D8D8' })}>
+      sx={theme => ({ position: 'absolute', inset: '0 0 0 auto', width: WIDTH, display: 'flex', flexDirection: 'column', gap: 1, color: theme.palette.mode === 'dark' ? '#D6D6D6' : '#505050', backgroundColor: theme.eInk ? '#D0D0D0' : theme.palette.mode === 'dark' ? '#363636' : '#D8D8D8' })}>
       <Trash2 sx={{ fontSize: 23 }} /><Typography sx={{ fontSize: 13 }}>删除</Typography>
     </ButtonBase>
     <Box ref={surface} tabIndex={0} role="group" aria-label="下载项目，向左滑动或按左方向键显示删除" onKeyDown={event => {
@@ -42,7 +45,7 @@ export default function SwipeDownloadRow({ id, open, onOpen, onDelete, disabled,
         if (g.axis !== 'x') return
         g.moved = true
         g.offset = Math.max(-WIDTH, Math.min(0, g.start + dx))
-        surface.current!.style.transform = `translateX(${g.offset}px)`
+        if (!ink) surface.current!.style.transform = `translateX(${g.offset}px)`
       }}
       onPointerUp={event => {
         const g = gesture.current
@@ -57,7 +60,7 @@ export default function SwipeDownloadRow({ id, open, onOpen, onDelete, disabled,
         if (gesture.current.moved) { event.preventDefault(); event.stopPropagation(); gesture.current.moved = false; return }
         if (open) { event.preventDefault(); event.stopPropagation(); onOpen(null) }
       }}
-      sx={theme => ({ position: 'relative', backgroundColor: theme.palette.mode === 'dark' ? '#171717' : '#ECECEC', touchAction: 'pan-y', '&:focus-visible': { outline: '2px solid', outlineColor: 'text.secondary', outlineOffset: -2 }, '& .download-cover': { border: 0, padding: 0, background: 'transparent', flexShrink: 0, cursor: 'pointer' }, '& .download-content': { touchAction: 'pan-y' } })}>
+      sx={theme => ({ position: 'relative', backgroundColor: theme.eInk ? '#F0F0F0' : theme.palette.mode === 'dark' ? '#171717' : '#ECECEC', touchAction: 'pan-y', '&:focus-visible': { outline: '2px solid', outlineColor: 'text.secondary', outlineOffset: -2 }, '& .download-cover': { border: 0, padding: 0, background: 'transparent', flexShrink: 0, cursor: 'pointer' }, '& .download-content': { touchAction: 'pan-y' } })}>
       {children}
     </Box>
   </Box>

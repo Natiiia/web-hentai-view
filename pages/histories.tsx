@@ -28,7 +28,7 @@ const HistoryRows = ({ records }: { records: IndexListItemPorps[] }) => {
   useEffect(() => split?.registerTop(returnToTop), [split?.registerTop, returnToTop])
   return (
     <>
-    <ReturnTopBubble visible={!split && records.length > 0} onClick={returnToTop} />
+    <ReturnTopBubble visible={records.length > 0} onClick={returnToTop} />
     <div
       ref={rootRef}
       className={classes.container}

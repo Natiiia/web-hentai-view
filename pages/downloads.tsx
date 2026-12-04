@@ -1,8 +1,10 @@
+import useEnhanceLocalStorageState from '@/hooks/useEnhanceLocalStorageState'
+import LocalBookDetails from '@/components/LocalBookDetails'
 import SwipeDownloadRow from '@/components/SwipeDownloadRow'
-import { Star } from '@/components/StrokeIcons'
+import { Star, LayoutGrid, List } from '@/components/StrokeIcons'
 import dayjs from 'dayjs'
 import Dialog from '@/components/GlassDialog'
-import { listSurface } from '@/components/mobileGlass'
+import { listSurface, bubbleButton } from '@/components/mobileGlass'
 import { AutorenewRounded as AutorenewRounded } from '@/components/StrokeIcons'
 import BubbleNotice from '@/components/BubbleNotice'
 import { useRouter } from 'next/router'
@@ -14,7 +16,7 @@ import { Theme } from '@mui/material/styles'
 import React, { useEffect, useRef, useState } from 'react'
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations'
 import useSWR from 'swr'
-import { Alert, DialogActions, DialogContent, DialogContentText, DialogTitle, Box, Button, LinearProgress, Typography } from '@mui/material'
+import { Alert, DialogActions, DialogContent, DialogContentText, DialogTitle, Box, Button, IconButton, LinearProgress, Typography } from '@mui/material'
 import CircularProgress from '@/components/GlassSpinner'
 import { useGalleryRowStyles } from '@/components/GalleryCard'
 import GalleryCategoryBadge, {
@@ -51,9 +53,21 @@ const DownloadTopRegistration = ({ onTop }: { onTop: () => Promise<void> }) => {
   )
   return null
 }
+const DownloadCover: React.FC<{ job: ImageDownloadJob; remember: (job: ImageDownloadJob) => void; onLocal: (job: ImageDownloadJob) => void }> = ({ job, remember, onLocal, children }) => {
+  const split = useSplitBrowse()
+  const router = useRouter()
+  return <button className="download-cover" aria-label={`查看详情：${job.title}`} onClick={() => {
+    remember(job)
+    if (split) {
+      split.open({ gid: job.gid, token: job.token, title: job.title, ...(job.source === 'upload' ? { local: { thumb: job.thumb, title: job.title, total: job.total } } : {}) })
+    } else if (job.source === 'upload') onLocal(job)
+    else void router.push(`/${job.gid}/${job.token}`)
+  }}>{children}</button>
+}
 const DownloadList = () => {
   const classes = useGalleryRowStyles()
-  const split = useSplitBrowse()
+  const [downloadView, setDownloadView] = useEnhanceLocalStorageState<'list' | 'grid'>('download-view', 'list')
+  const coverWall = downloadView === 'grid'
   const [swipedId, setSwipedId] = useState<string | null>(null)
   const [localDetails, setLocalDetails] = useState<ImageDownloadJob | null>(null)
   const router = useRouter()
@@ -172,6 +186,16 @@ const DownloadList = () => {
   return (
     <Layout
       title="下载"
+      mobileLeading={
+        <IconButton
+          data-download-view-toggle
+          aria-label={coverWall ? '当前封面墙，切换为列表' : '当前列表，切换为封面墙'}
+          onClick={() => { setSwipedId(null); setDownloadView(value => value === 'grid' ? 'list' : 'grid') }}
+          sx={theme => ({ ...bubbleButton(theme), color: 'text.primary' })}
+        >
+          {coverWall ? <LayoutGrid /> : <List />}
+        </IconButton>
+      }
       headerNotification={
         syncNotice ? <BubbleNotice success={syncNotice.success} /> : null
       }
@@ -216,7 +240,7 @@ const DownloadList = () => {
                 if (data.error) throw new Error(data.message)
                 if (!alive.current) return
                 if (generation === noticeGeneration.current)
-                  setSyncNotice({ success: true })
+                  setSyncNotice({ success: !data.errors?.length })
                 setOffset(0)
                 await mutate()
               } catch (failure) {
@@ -294,29 +318,48 @@ const DownloadList = () => {
           PaperProps={{ sx: { width: '400px', maxWidth: 'calc(100vw - 48px)', m: '24px', height: 'auto', maxHeight: 'calc(100dvh - 48px)', boxSizing: 'border-box', '& > .MuiBox-root': { minHeight: 0, maxHeight: 'calc(100dvh - 48px)' }, '& .MuiDialogTitle-root, & .MuiDialogActions-root': { flexShrink: 0 }, '& .MuiDialogContent-root': { minHeight: 0, overflowY: 'auto', overflowWrap: 'anywhere' } } }}>
           <DialogTitle>作品详情</DialogTitle>
           <DialogContent>
-            {localDetails && <><ProxyImg src={localDetails.thumb} alt="" style={{ width: 100, borderRadius: 14, marginBottom: 12 }} />
-              <Typography>{localDetails.title}</Typography>
-              <Typography color="textSecondary" sx={{ mt: 1 }}>{localDetails.total}P · 来自上传</Typography>
-            </>}
+            {localDetails && <LocalBookDetails book={localDetails} />}
           </DialogContent>
           <DialogActions><Button onClick={() => setLocalDetails(null)}>关闭</Button></DialogActions>
         </Dialog>
-        {data?.jobs.map((job) => (
+        {coverWall ? (
+          <Box className="download-cover-grid" sx={{
+            display: 'grid', gridTemplateColumns: 'repeat(auto-fill, 72px)',
+            gap: '8px', justifyContent: 'space-between', p: '12px',
+          }}>
+            {data?.jobs.map(job => (
+              <Box component="button" key={job.id} data-download-id={job.id}
+                aria-label={`阅读：${job.title}`} title={job.title}
+                disabled={!job.canRead}
+                onClick={() => {
+                  remember(job)
+                  void router.push(`/${job.gid}/${job.token}/read?local=1`, undefined, { scroll: false })
+                }}
+                sx={{ display: 'block', width: 72, height: 100, p: 0, m: 0,
+                  border: 0, borderRadius: '12px', overflow: 'hidden',
+                  background: 'var(--ui-cover-surface)', cursor: 'pointer',
+                  '&:disabled': { cursor: 'default' },
+                  '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: '2px' },
+                  '&:active:not(:disabled)': { opacity: .75 },
+                }}>
+                <ProxyImg src={job.thumb} alt="" width={72} height={100}
+                  loading="lazy" decoding="async"
+                  style={{ display: 'block', width: 72, height: 100, objectFit: 'cover', borderRadius: 12, filter: ['queued', 'running'].includes(job.state) ? 'grayscale(1)' : undefined }}
+                  onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = '/ehentaiview/static/transparent.png' }} />
+              </Box>
+            ))}
+          </Box>
+        ) : data?.jobs.map((job) => (
           <SwipeDownloadRow key={job.id} id={job.id} open={swipedId === job.id} onOpen={setSwipedId} disabled={!!pending} onDelete={() => setDeleting(job)}>
             <div className={classes.row} style={{ height: 'auto', minHeight: 112, borderBottom: 0, touchAction: 'pan-y' }}>
-              <button className="download-cover" aria-label={`查看详情：${job.title}`} onClick={() => {
-                remember(job)
-                if (job.source === 'upload') { setLocalDetails(job); return }
-                if (split) split.open({ gid: job.gid, token: job.token, title: job.title })
-                else void router.push(`/${job.gid}/${job.token}`)
-              }}>
-                <ProxyImg className={classes.image} src={job.thumb} alt="" width={62} height={86} loading="lazy" decoding="async"
+              <DownloadCover job={job} remember={remember} onLocal={setLocalDetails}>
+                <ProxyImg className={classes.image} style={{ filter: ['queued', 'running'].includes(job.state) ? 'grayscale(1)' : undefined }} src={job.thumb} alt="" width={62} height={86} loading="lazy" decoding="async"
                   onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = '/ehentaiview/static/transparent.png' }} />
-              </button>
+              </DownloadCover>
               <div className={classes.body} style={{ height: 'auto', minHeight: 86 }}>
-                <Box component="button" className="download-content" disabled={job.state !== 'done'} onClick={() => {
+                <Box component="button" className="download-content" disabled={!job.canRead} onClick={() => {
                   remember(job); void router.push(`/${job.gid}/${job.token}/read?local=1`, undefined, { scroll: false })
-                }} aria-label={`阅读：${job.title}`} sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px', border: 0, p: 0, m: 0, minHeight: 86, width: '100%', flex: 1, background: 'transparent', color: 'inherit', textAlign: 'left', fontFamily: 'inherit', cursor: job.state === 'done' ? 'pointer' : 'default' }}>
+                }} aria-label={`阅读：${job.title}`} sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '6px', border: 0, p: 0, m: 0, minHeight: 86, width: '100%', flex: 1, background: 'transparent', color: 'inherit', textAlign: 'left', fontFamily: 'inherit', cursor: job.canRead ? 'pointer' : 'default' }}>
                   <h2 className={classes.title} title={job.title}>{job.title}</h2>
                   <div className={classes.meta}>
                     {job.source === 'upload' ? <GalleryBadge label="Local" background="#718A9E" color="#fff" /> : job.category ? <GalleryCategoryBadge category={job.category as Category} /> : null}
@@ -370,7 +413,7 @@ const DownloadList = () => {
             </Button>
           </Box>
         )}
-        <Box sx={{ '@media (min-width:768px)': { display: 'none' } }}>
+        <Box>
           <ReturnTopBubble onClick={() => void goTop()} />
         </Box>
       </Box>

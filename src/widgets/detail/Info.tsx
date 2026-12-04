@@ -1,7 +1,8 @@
+import { useSplitBrowse } from '@/context/SplitBrowse'
 import { ehentaiGalleryUrl } from '../../../shared/ehentaiLinks'
 import BubbleReveal from '@/components/BubbleReveal'
 import FloatingBubbleBar from '@/components/FloatingBubbleBar'
-import { Back as ArrowBackIcon, Book, Star, Heart, Calendar, Chevron } from '@/components/StrokeIcons'
+import { Back as ArrowBackIcon, Book, Star, Heart, Calendar, Chevron, Close } from '@/components/StrokeIcons'
 import GlassMenu from '@/components/GlassMenu'
 import { bubbleToolbar, bubbleButton, detailSurface, bubbleEase } from '@/components/mobileGlass'
 import { useDetailPane } from '@/context/DetailPane'
@@ -30,7 +31,8 @@ interface InfoProps { info: IndexListItemPorps; tagList: tagListItemProps[] }
 const MobileInfo: React.FC<InfoProps> = ({ info, tagList }) => {
   const pane = useDetailPane()
   const smallScreen = useMediaQuery('(max-width:767px)')
-  const floating = smallScreen && !pane
+  const split = useSplitBrowse()
+  const floating = (smallScreen && !pane) || Boolean(pane && split)
   const [keyboardMenu, setKeyboardMenu] = useState(false)
   const [tagsOpen, setTagsOpen] = useState(false)
   const router = useRouter()
@@ -181,20 +183,20 @@ const MobileInfo: React.FC<InfoProps> = ({ info, tagList }) => {
   )
   return (
     <>
-      {floating && !departing && router.pathname === '/[gid]/[token]' && String(router.query.gid) === String(info.gid) && String(router.query.token) === String(info.token) && (
+      {floating && !departing && (Boolean(pane && split) || (router.pathname === '/[gid]/[token]' && String(router.query.gid) === String(info.gid) && String(router.query.token) === String(info.token))) && (
         <>
           <FloatingBubbleBar locked={Boolean(anchorEl)}>
             <BubbleReveal>
               <IconButton
                 data-bubble-secondary
-                aria-label={t('Back')}
-                onClick={() => router.back()}
+                aria-label={pane && split ? '关闭详情' : t('Back')}
+                onClick={() => pane && split ? split.close() : router.back()}
                 sx={(theme) => ({
                   ...bubbleButton(theme),
                   marginRight: 'auto',
                 })}
               >
-                <ArrowBackIcon />
+                {pane && split ? <Close /> : <ArrowBackIcon />}
               </IconButton>
             </BubbleReveal>
             <Box
@@ -215,7 +217,7 @@ const MobileInfo: React.FC<InfoProps> = ({ info, tagList }) => {
       )}
       <Card sx={theme => ({ ...detailSurface(theme), p: { xs: '12px', sm: '20px' }, mb: 2 })}>
         <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(96px, 30%) minmax(0, 1fr)', gap: '14px' }}>
-          <LoadMedia src={info.thumb} sx={{ width: '100%', aspectRatio: '0.72', borderRadius: '18px', overflow: 'hidden', bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider', '& img': { height: '100%', objectFit: 'cover' } }} />
+          <LoadMedia objectFit="contain" src={info.thumb} sx={{ width: '100%', aspectRatio: '0.72', borderRadius: '18px', overflow: 'hidden', bgcolor: 'var(--ui-cover-surface)', border: '1px solid', borderColor: 'divider', '& img': { height: '100%', objectFit: 'contain', objectPosition: 'center' } }} />
           <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
             <Typography sx={{ fontSize: 11, lineHeight: 1.2, color: 'text.disabled', fontVariantNumeric: 'tabular-nums', m: 0 }}>#{info.gid}</Typography>
             <SelectTypography sx={{ fontSize: { xs: 15, sm: 18 }, fontWeight: 500, lineHeight: 1.5, overflowWrap: 'anywhere', m: 0 }}>

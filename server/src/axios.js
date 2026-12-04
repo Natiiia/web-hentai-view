@@ -2,8 +2,10 @@ const Axios = require('axios').default
 const { HttpProxyAgent } = require('http-proxy-agent')
 const { HttpsProxyAgent } = require('https-proxy-agent')
 
-// Proxy credentials belong in deployment configuration, never in source control.
-const proxyURL = process.env.EHV_PROXY_URL
+const { currentURL } = require('./proxies/store')
+// Read SQLite for each new request so switching proxies does not require a restart.
+let cachedURL
+let agents = {}
 const axios = Axios.create({
   headers: {
     'User-Agent':
@@ -11,11 +13,18 @@ const axios = Axios.create({
     withCredentials: true,
   },
   maxRedirects: 2,
-  ...(proxyURL ? {
-    httpAgent: new HttpProxyAgent(proxyURL),
-    httpsAgent: new HttpsProxyAgent(proxyURL),
-  } : {}),
   proxy: false,
 })
 
+axios.interceptors.request.use(config => {
+  const url = currentURL()
+  if (url !== cachedURL) {
+    agents = url ? { httpAgent: new HttpProxyAgent(url), httpsAgent: new HttpsProxyAgent(url) } : {}
+    cachedURL = url
+  }
+  config.httpAgent = agents.httpAgent
+  config.httpsAgent = agents.httpsAgent
+  config.proxy = false
+  return config
+})
 module.exports = axios

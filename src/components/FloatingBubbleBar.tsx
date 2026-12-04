@@ -1,3 +1,4 @@
+import { usePaneViewport } from '@/context/PaneViewport'
 import { usePageActive } from '@/context/PageActivity'
 import { useBubbleChrome } from '@/context/BubbleChrome'
 import React, {
@@ -30,7 +31,10 @@ export default function FloatingBubbleBar({
   children: React.ReactNode
   locked?: boolean
 }) {
+  const pane = usePaneViewport()
   const active = usePageActive()
+  const lockValue = useRef(locked)
+  lockValue.current = locked
   const activity = useRef(active)
   activity.current = active
   const router = useRouter()
@@ -87,52 +91,77 @@ export default function FloatingBubbleBar({
   }, [collapsed])
   useEffect(() => {
     changeCollapsed(false)
-    let last = Math.max(0, window.scrollY)
+    const scroller = pane?.current
+    const target = scroller || window
+    const scrollY = () => scroller ? scroller.scrollTop : window.scrollY
+    let last = Math.max(0, scrollY())
     let direction = 0
     let distance = 0
     let frame = 0
-    resetScroll.current = () => {
-      last = Math.max(0, window.scrollY)
+    let intentUntil = 0
+    let touchY: number | null = null
+    const reset = () => {
+      last = Math.max(0, scrollY())
       direction = 0
       distance = 0
+      intentUntil = 0
+      touchY = null
+    }
+    resetScroll.current = reset
+    const inViewport = (event: Event) => {
+      const node = event.target
+      if (!(node instanceof Element) || !activity.current || lockValue.current) return false
+      if (scroller && !scroller.contains(node)) return false
+      if (node.closest('header, .MuiModal-root, input, textarea, select, [contenteditable="true"]')) return false
+      // A nested scroll area must not drive the outer pane's toolbar.
+      for (let el: Element | null = node; el && el !== scroller && el !== document.body; el = el.parentElement) {
+        if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return false
+      }
+      return true
+    }
+    const authorize = () => {
+      if (performance.now() > intentUntil) {
+        last = Math.max(0, scrollY())
+        direction = 0
+        distance = 0
+      }
+      intentUntil = performance.now() + 1800
+    }
+    const touchStart = (event: TouchEvent) => {
+      touchY = inViewport(event) && event.touches.length === 1 ? event.touches[0].clientY : null
+    }
+    const touchMove = (event: TouchEvent) => {
+      if (touchY === null || event.touches.length !== 1 || !inViewport(event)) return
+      const y = event.touches[0].clientY
+      if (Math.abs(y - touchY) >= 4) { authorize(); touchY = y }
+    }
+    const touchEnd = () => { touchY = null }
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && Math.abs(event.deltaY) > 0 && inViewport(event)) authorize()
+    }
+    const keyDown = (event: KeyboardEvent) => {
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key) && inViewport(event)) authorize()
     }
     const update = () => {
       frame = 0
-      if (!activity.current) { last = Math.max(0, window.scrollY); distance = 0; return }
-      const y = Math.max(
-        0,
-        Math.min(
-          window.scrollY,
-          Math.max(
-            0,
-            document.documentElement.scrollHeight - window.innerHeight
-          )
-        )
-      )
+      const y = Math.max(0, Math.min(scrollY(), Math.max(0,
+        scroller ? scroller.scrollHeight - scroller.clientHeight : document.documentElement.scrollHeight - window.innerHeight)))
       const delta = y - last
       last = y
       const focused = document.activeElement
-      if (
-        locked ||
+      if (!activity.current || lockValue.current || performance.now() > intentUntil ||
         focused?.matches('input, textarea, [contenteditable="true"]') ||
-        document.querySelector('.MuiModal-root:not([aria-hidden="true"])')
-      ) {
+        document.querySelector('.MuiModal-root:not([aria-hidden="true"])')) {
         distance = 0
+        direction = 0
         return
       }
-      if (y <= 8) {
-        changeCollapsed(false)
-        distance = 0
-        return
-      }
+      if (y <= 8) { changeCollapsed(false); distance = 0; return }
       if (Math.abs(delta) < 1) return
       const next = delta > 0 ? 1 : -1
-      if (next !== direction) {
-        direction = next
-        distance = 0
-      }
+      if (next !== direction) { direction = next; distance = 0 }
       distance += Math.abs(delta)
-      if (next === 1 && distance >= 12 && !collapsedValue.current) {
+      if (next === 1 && distance >= 24 && !collapsedValue.current) {
         setKeyboard(false)
         changeCollapsed(true)
       }
@@ -141,16 +170,30 @@ export default function FloatingBubbleBar({
         changeCollapsed(false)
       }
     }
-    const scroll = () => {
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    window.addEventListener('scroll', scroll, { passive: true })
+    const scroll = () => { if (!frame) frame = requestAnimationFrame(update) }
+    // Route changes and restoration never grant scroll intent, including shallow filters.
+    router.events.on('routeChangeStart', reset)
+    target.addEventListener('scroll', scroll, { passive: true })
+    document.addEventListener('touchstart', touchStart, { passive: true })
+    document.addEventListener('touchmove', touchMove, { passive: true })
+    document.addEventListener('touchend', touchEnd, { passive: true })
+    document.addEventListener('touchcancel', touchEnd, { passive: true })
+    document.addEventListener('wheel', wheel, { passive: true })
+    document.addEventListener('keydown', keyDown)
     return () => {
-      window.removeEventListener('scroll', scroll)
+      router.events.off('routeChangeStart', reset)
+      target.removeEventListener('scroll', scroll)
+      document.removeEventListener('touchstart', touchStart)
+      document.removeEventListener('touchmove', touchMove)
+      document.removeEventListener('touchend', touchEnd)
+      document.removeEventListener('touchcancel', touchEnd)
+      document.removeEventListener('wheel', wheel)
+      document.removeEventListener('keydown', keyDown)
       cancelAnimationFrame(frame)
       resetScroll.current = () => {}
     }
-  }, [router.asPath, locked, changeCollapsed])
+  }, [router.pathname, router.events, changeCollapsed, pane, active])
+
   return (
     <Box
       component="header"

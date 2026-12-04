@@ -1,3 +1,4 @@
+import { axios } from '@/apis'
 import { EVENT_LOAD_MORE_PAGE } from '@/constant'
 import useComicItemImage from '@/hooks/useComicItem'
 import useEventManager from '@/hooks/useEventListenerEnhance'
@@ -69,6 +70,11 @@ const ComicItem: React.FC<
   const [loadedSource, setLoadedSource] = useState('')
   const [failedSource, setFailedSource] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [repairing, setRepairing] = useState(false)
+  const repairingRef = useRef(false)
+  const [repairError, setRepairError] = useState('')
+  const localPage = url?.match(/^\/ehentaiview\/api\/downloads\/(\d+)\/([a-z0-9]+)\/image\/(\d+)/i)
+
   const source = data?.url || ''
   const imageKey = `${pageUrl}:${source}:${attempt}`
   const failed =
@@ -78,8 +84,28 @@ const ComicItem: React.FC<
   useEffect(() => {
     setPageUrl(url)
   }, [url])
-  const retry = (event: React.MouseEvent<HTMLButtonElement>) => {
+  const retry = async (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
+    if (localPage) {
+      if (repairingRef.current) return
+      repairingRef.current = true
+      setRepairing(true)
+      setRepairError('')
+      try {
+        const response = await axios.post(`/ehentaiview/api/downloads/${localPage[1]}/${localPage[2]}/pages/${localPage[3]}/retry`, {}, { timeout: 0 })
+        if (response.data.error) throw new Error(response.data.message)
+        setFailedSource('')
+        setLoadedSource('')
+        setAttempt(value => value + 1)
+        setPageUrl(`${url}?v=${Date.now()}`)
+      } catch (error) {
+        setRepairError((error as { response?: { data?: { message?: string } } }).response?.data?.message || '重试失败，请稍后再试')
+      } finally {
+        repairingRef.current = false
+        setRepairing(false)
+      }
+      return
+    }
     setFailedSource('')
     setLoadedSource('')
     setAttempt((value) => value + 1)
@@ -141,9 +167,12 @@ const ComicItem: React.FC<
           aria-label={failed ? undefined : '图像加载中'}
         >
           {failed ? (
-            <button type="button" onClick={retry}>
-              图像加载失败，点击重试
-            </button>
+            <div style={{ textAlign: 'center' }}>
+              <button type="button" onClick={retry} disabled={repairing}>
+                {repairing ? '正在重试…' : localPage ? '当前页下载失败' : '图像加载失败，点击重试'}
+              </button>
+              {repairError && <div role="status" style={{ fontSize: 12 }}>{repairError}</div>}
+            </div>
           ) : (
             <CircularProgress size={28} thickness={3} color="inherit" />
           )}

@@ -10,6 +10,9 @@ COPY package.json yarn.lock ./
 RUN --mount=type=cache,id=ehv-yarn-v1,target=/usr/local/share/.cache/yarn,sharing=locked \
     yarn install --frozen-lockfile --production=false --ignore-scripts --ignore-engines --non-interactive
 
+COPY scripts/patch-translation-key.js ./scripts/patch-translation-key.js
+RUN node scripts/patch-translation-key.js
+
 FROM dependencies AS builder
 ARG TARGETARCH
 COPY . .
@@ -20,6 +23,8 @@ FROM dependencies AS production-dependencies
 RUN --mount=type=cache,id=ehv-yarn-v1,target=/usr/local/share/.cache/yarn,sharing=locked \
     rm -rf node_modules \
     && yarn install --frozen-lockfile --production=true --offline --ignore-scripts --ignore-engines --non-interactive
+
+RUN node scripts/patch-translation-key.js
 
 # Native code is built for the target platform, never forced onto BUILDPLATFORM.
 FROM base AS native-dependencies
