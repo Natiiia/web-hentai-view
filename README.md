@@ -4,6 +4,25 @@
 
 本仓库由 [Natiiia](https://github.com/Natiiia) 维护，在上游项目基础上完善了 NAS 存储、多人记录同步、移动端交互与本地阅读。
 
+## 界面预览
+
+以下为实际页面截图，使用虚构书名、生成的演示封面及 Demo 使用者，不包含个人书库、阅读记录或登录配置。
+
+<table>
+  <tr>
+    <th>亮彩色 · 下载列表</th>
+    <th>亮彩色 · 封面墙</th>
+    <th>暗单色 · 设置</th>
+    <th>E-ink · 设置</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/library-light.png" width="220" alt="亮彩色主题的下载列表，展示封面、分类和评分"></td>
+    <td><img src="docs/screenshots/covers-light.png" width="220" alt="亮彩色主题的封面墙，采用固定尺寸和等间距排列"></td>
+    <td><img src="docs/screenshots/settings-dark.png" width="220" alt="暗单色主题设置，展示主题选择和设置菜单"></td>
+    <td><img src="docs/screenshots/settings-eink.png" width="220" alt="E-ink 主题设置，采用实色背景和清晰边框"></td>
+  </tr>
+</table>
+
 ## 主要功能
 
 - **浏览与检索**：订阅、热门、收藏、历史、标签和搜索；Chinese 条件、分类与评分筛选，最近搜索和标签记录。
@@ -19,7 +38,7 @@
 推荐通过仓库内 Dockerfile 构建；依赖、原生模块和前端产物均在镜像构建阶段生成。
 
 ```sh
-git clone --branch fix/cursor-pagination https://github.com/Natiiia/web-hentai-view.git
+git clone --branch master https://github.com/Natiiia/web-hentai-view.git
 cd web-hentai-view
 docker build -t web-hentai-view:local .
 mkdir -p data library
